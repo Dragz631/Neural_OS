@@ -3,6 +3,7 @@ import type { Retrato } from '../../domain/conhecimento';
 import { aprendizParaIA } from '../../store/aprendiz';
 import { useImportacao } from '../../store/importacao';
 import { fontesDoTopico } from '../../domain/importacao';
+import { conferirCitacoes, lerCitacoes } from '../../domain/citacoes';
 import { asScore, asString, asStrings, chatJSON, type ChatMessage } from './client';
 import { PROFESSOR } from './persona';
 
@@ -106,7 +107,14 @@ Formato JSON:
   "tips": ["2 a 4 dicas de professor: armadilhas comuns, como estudar isso, como cai em prova"],
   "minis": [{ "pergunta": "pergunta curta que faz a pessoa explicar/aplicar (não decorar)", "referencia": "resposta-modelo em 1-2 frases" }]
 }
-"minis": exatamente 3, só sobre o que a SUA explicação acima ensina, do mais simples ao mais difícil.`,
+"minis": exatamente 3, só sobre o que a SUA explicação acima ensina, do mais simples ao mais difícil.${
+          slides
+            ? `
+Como você usou os slides, inclua também no JSON:
+"citacoes": [{ "slide": "nome do arquivo do slide", "trecho": "frase COPIADA do slide, letra por letra, de 8 a 30 palavras", "usei_para": "o que na aula saiu daí" }]
+De 1 a 4 citações. O app vai procurar cada trecho no slide de verdade: só cite o que está escrito lá, igualzinho. Não lembra o texto exato? Não cite.`
+            : ''
+        }`,
       },
     ],
     (raw) => {
@@ -118,6 +126,8 @@ Formato JSON:
         whereToResearch: asStrings(o.whereToResearch),
         tips: asStrings(o.tips),
         minis: lerMinis(o.minis),
+        // As citações já chegam conferidas contra o texto real dos slides guardados da matéria.
+        citacoes: conferirCitacoes(lerCitacoes(o.citacoes), Object.values(useImportacao.getState().porFonte[ctx.topic.subjectId] ?? {})),
         generatedAt: new Date().toISOString(),
         source: 'ia' as const,
       };

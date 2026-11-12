@@ -1,4 +1,6 @@
-import { validarAdaptacao, validarRoadmap, type Adaptacao, type Roadmap } from '../../domain/roadmap';
+import { validarAdaptacao, validarRoadmap, type Adaptacao, type ConversaTrilha, type Roadmap } from '../../domain/roadmap';
+export type { ConversaTrilha };
+import { aprendizParaIA } from '../../store/aprendiz';
 import { chatJSON } from './client';
 import { PROFESSOR } from './persona';
 
@@ -12,7 +14,18 @@ export interface PedidoRoadmap {
   topicosAtuais: string[];
   /** Os slides do NotebookLM da matéria (título + começo do texto): o roadmap cobre o que a faculdade dá. */
   slides?: { titulo: string; trecho: string }[];
+  /** O que ele respondeu antes da trilha (Hugo, 12/11: sem isso a trilha de Geografia saiu genérica). */
+  conversa?: ConversaTrilha;
+  /** Refazer com pedido ("mais básico", "foca em mapas"): a trilha atual é a base. */
+  refazer?: { pedido: string; atual: Roadmap };
 }
+
+const blocoConversa = (c?: ConversaTrilha) => {
+  if (!c || !(c.objetivo || c.sabe || c.interesse)) return '';
+  return `O QUE O ALUNO TE CONTOU ANTES (monte a trilha EM CIMA disso, é o fio condutor):
+${c.objetivo ? `- Pra que ele quer: ${c.objetivo}\n` : ''}${c.sabe ? `- O que ele já sabe: ${c.sabe}\n` : ''}${c.interesse ? `- O que mais interessa a ele: ${c.interesse}\n` : ''}Comece de onde ele está (se não sabe nada, a 1ª etapa é bem concreta, do dia a dia). Os interesses dele aparecem logo nas primeiras etapas, não só no fim.
+`;
+};
 
 const blocoSlides = (slides?: { titulo: string; trecho: string }[]) =>
   slides?.length
@@ -53,13 +66,18 @@ Formato JSON:
 }
 
 export async function gerarRoadmap(p: PedidoRoadmap, signal?: AbortSignal): Promise<Roadmap> {
+  const refazer = p.refazer
+    ? `REFAÇA a trilha atual mudando o que o aluno pediu: "${p.refazer.pedido}". Trilha atual:\n${p.refazer.atual.etapas.map((e, i) => `${i + 1}. ${e.titulo}: ${e.itens.map((it) => it.titulo).join(', ')}`).join('\n')}\n`
+    : '';
   return chatJSON(
     [
-      { role: 'system', content: PROFESSOR },
+      { role: 'system', content: `${PROFESSOR}\n${aprendizParaIA()}` },
       {
         role: 'user',
         content: `Monte o ROADMAP de estudo de "${p.materia}"${p.objetivo ? ` (pra quê: ${p.objetivo})` : ''}, no estilo do roadmap.sh: um caminho completo, do zero até dominar, que a pessoa lê de cima pra baixo.
-${p.topicosAtuais.length ? `Tópicos que o aluno já criou (use EXATAMENTE estes nomes quando o assunto for o mesmo): ${p.topicosAtuais.slice(0, 40).join('; ')}.\n` : ''}${blocoSlides(p.slides)}Regras:
+${blocoConversa(p.conversa)}${refazer}${p.topicosAtuais.length ? `Tópicos que o aluno já criou (aproveite estes nomes quando o assunto for o mesmo; se um deles é uma LISTA de interesses, tipo "a, b e c", não vire item: espalhe os assuntos pelas etapas certas): ${p.topicosAtuais.slice(0, 40).join('; ')}.\n` : ''}${blocoSlides(p.slides)}Regras:
+- TUDO em português do Brasil (títulos de etapa e de item). Nada de termo em inglês misturado.
+- É pra ESTE aluno, não um currículo genérico de faculdade. Ferramenta ou sistema de profissional (software, padrões técnicos, siglas de especialista) só entra se o objetivo dele pedir; senão fica de fora ou, no máximo, "opcional" na última etapa.
 - De 6 a 12 etapas, na ordem de aprendizado (a espinha). Título curto, em português.
 - Em cada etapa, de 2 a 6 itens (os assuntos de lado). Cada item: "titulo" curto e "tipo":
   "essencial" = tem que aprender; "opcional" = bom saber, pode deixar pra depois; "alternativa" = escolha UMA entre as alternativas da etapa (ex.: duas ferramentas que servem pro mesmo fim).

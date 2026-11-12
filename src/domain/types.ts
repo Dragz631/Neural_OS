@@ -1,4 +1,5 @@
 import type { Cena } from './cena';
+import type { Citacao } from './citacoes';
 import type { EntradaDiario } from './diario';
 // ─── Modelo de dados do Neural-OS v2 ─────────────────────────────────────────
 // Tudo gira em torno de MATÉRIAS e TÓPICOS que você mesmo cria.
@@ -55,6 +56,8 @@ export interface Lesson {
   concluidaEm?: string;
   /** Pedaços que o aluno montou junto com o professor no chat ("Pôr na aula"). Sobrevivem a reescrever. */
   extras?: ExtraAula[];
+  /** De qual slide veio cada coisa, com o trecho copiado e se o app achou ele no slide. */
+  citacoes?: Citacao[];
 }
 
 export interface ExtraAula {

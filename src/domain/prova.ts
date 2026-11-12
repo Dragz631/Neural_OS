@@ -6,6 +6,11 @@ export const NOTA_MINIMA = 70;
 
 export const aprovou = (nota: number) => nota >= NOTA_MINIMA;
 
+/** Tópicos que você PROVOU: prova (ou revisão) corrigida pela IA com nota 70+. Autoavaliação não conta. */
+export function topicosProvados(sessoes: { topicId: string; kind: string; score?: number; avaliadoPor?: string }[]): Set<string> {
+  return new Set(sessoes.filter((s) => (s.kind === 'explicacao' || s.kind === 'revisao') && s.avaliadoPor === 'ia' && aprovou(s.score ?? 0)).map((s) => s.topicId));
+}
+
 function palavras(t: string): string[] {
   return t
     .toLowerCase()

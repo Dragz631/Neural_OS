@@ -435,9 +435,46 @@ function Blackboard({ topic }: { topic: Topic }) {
       {aba === 'prof' ? <QuadroProfessor topic={topic} lesson={lesson} /> : <QuadroLivre topic={topic} />}
       {aba === 'prof' && lesson && <TermometroAula topic={topic} lesson={lesson} />}
       {lesson && !!lesson.extras?.length && <MontadoJunto topic={topic} lesson={lesson} />}
+      {lesson && !!lesson.citacoes?.length && <DeOndeVeio lesson={lesson} />}
 
       <LessonEditor key={lesson?.generatedAt ?? 'new'} open={editing} onClose={() => setEditing(false)} topic={topic} />
     </section>
+  );
+}
+
+const SELO_CITACAO: Record<NonNullable<NonNullable<Lesson['citacoes']>[number]['conferida']>, { rotulo: string; cor: string; dica: string }> = {
+  exata: { rotulo: '✓ conferido no slide', cor: 'text-accent border-accent/50', dica: 'O app achou este trecho, igual, no texto do slide.' },
+  parecida: { rotulo: '≈ quase igual', cor: 'text-info border-info/50', dica: 'O app achou quase igual (o PDF às vezes quebra as palavras).' },
+  'nao-achei': { rotulo: '⚠ não achei no slide', cor: 'text-warn border-warn/60', dica: 'Este trecho NÃO está no slide: pode ser invenção do professor. Confira antes de estudar por isso.' },
+  'sem-slide': { rotulo: '⚠ slide desconhecido', cor: 'text-warn border-warn/60', dica: 'O app não tem um slide com esse nome nesta matéria.' },
+};
+
+/** "De onde veio": cada coisa que a aula tirou dos slides, com o trecho e se o app conferiu. */
+function DeOndeVeio({ lesson }: { lesson: Lesson }) {
+  const cs = lesson.citacoes ?? [];
+  const suspeitas = cs.filter((c) => c.conferida === 'nao-achei' || c.conferida === 'sem-slide').length;
+  return (
+    <div className="mt-4 space-y-2">
+      <p className="fonte-titulo text-[10px] uppercase tracking-[0.25em] text-accent">
+        De onde veio ({cs.length}){suspeitas > 0 && <span className="ml-2 text-warn">· {suspeitas} sem conferir</span>}
+      </p>
+      {cs.map((c, i) => {
+        const selo = SELO_CITACAO[c.conferida ?? 'sem-slide'];
+        return (
+          <div key={i} className="rounded border border-line bg-panel p-3 text-sm">
+            <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="font-bold text-fg">{c.slide}</span>
+              <span className={cn('rounded border px-1.5 py-0.5', selo.cor)} title={selo.dica}>
+                {selo.rotulo}
+              </span>
+              {c.usei && <span className="text-muted">· {c.usei}</span>}
+            </div>
+            <p className="border-l-2 border-line pl-2 text-xs italic leading-relaxed text-muted">"{c.trecho}"</p>
+            {(c.conferida === 'nao-achei' || c.conferida === 'sem-slide') && <p className="mt-1 text-[11px] text-warn">{selo.dica}</p>}
+          </div>
+        );
+      })}
+    </div>
   );
 }
 

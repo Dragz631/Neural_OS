@@ -84,10 +84,19 @@ export function validarAdaptacao(bruto: unknown): Adaptacao {
   return { acrescimos, novasEtapas };
 }
 
+/** As 3 perguntas que o professor faz antes de montar a trilha (Hugo, 12/11/2026). */
+export interface ConversaTrilha {
+  objetivo?: string;
+  sabe?: string;
+  interesse?: string;
+}
+
 export interface Roadmap {
   materia: string;
   objetivo?: string;
   etapas: EtapaRoadmap[];
+  /** O que o aluno respondeu antes desta trilha (o Refazer reaproveita). */
+  conversa?: ConversaTrilha;
 }
 
 const MAX_ETAPAS = 14;
@@ -129,4 +138,34 @@ export const normalizar = (s: string): string =>
 export function acharTopico<T extends { title: string }>(topicos: T[], titulo: string): T | undefined {
   const alvo = normalizar(titulo);
   return topicos.find((t) => normalizar(t.title) === alvo);
+}
+
+// ─── Trava de domínio (ideia do DeepTutor, adaptada; Hugo, 12/11/2026) ───────────
+// A etapa seguinte só abre quando você PROVOU os essenciais das anteriores (prova
+// corrigida pela IA, nota 70+). Clicar "entendi" não conta. Pular, só provando.
+
+export interface EstadoEtapa {
+  liberada: boolean;
+  /** O que falta provar nas etapas anteriores pra esta abrir (títulos). */
+  faltam: string[];
+  /** Itens desta etapa já provados (títulos normalizados). */
+  provados: Set<string>;
+}
+
+/**
+ * Qual etapa está aberta. `provado(titulo)` diz se o tópico daquele item tem prova aprovada.
+ * Essencial: todos precisam. Alternativa ("escolha uma"): basta uma da etapa. Opcional: não trava.
+ */
+export function estadoDaTrilha(r: Roadmap, provado: (titulo: string) => boolean): EstadoEtapa[] {
+  const out: EstadoEtapa[] = [];
+  let pendentes: string[] = [];
+  for (const etapa of r.etapas) {
+    const provados = new Set(etapa.itens.filter((i) => provado(i.titulo)).map((i) => normalizar(i.titulo)));
+    out.push({ liberada: pendentes.length === 0, faltam: pendentes.slice(0, 6), provados });
+    const essenciais = etapa.itens.filter((i) => i.tipo === 'essencial' && !provados.has(normalizar(i.titulo))).map((i) => i.titulo);
+    const alternativas = etapa.itens.filter((i) => i.tipo === 'alternativa');
+    const faltaAlternativa = alternativas.length > 0 && !alternativas.some((i) => provados.has(normalizar(i.titulo)));
+    pendentes = [...pendentes, ...essenciais, ...(faltaAlternativa ? [`uma destas: ${alternativas.map((i) => i.titulo).join(' / ')}`] : [])];
+  }
+  return out;
 }

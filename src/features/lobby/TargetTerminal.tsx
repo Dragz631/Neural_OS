@@ -1,5 +1,9 @@
 import { useState } from 'react';
-import { Code2, GraduationCap, Plus, SlidersHorizontal, Sparkles, Target as TargetIcon } from 'lucide-react';
+import { Code2, GraduationCap, Plus, SlidersHorizontal, Sparkles, Target as TargetIcon, Trash2 } from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { apagarMateria, resumoDaMateria } from '../../store/apagarMateria';
+import { useIALigada } from '../../store/conexoes';
+import { toast } from '../../store/toast';
 import { montarTrilha } from '../../lib/trilha';
 import { useRoadmaps } from '../../store/roadmaps';
 import { useTarefa } from '../../store/tarefas';
@@ -36,6 +40,16 @@ function Target() {
   const [novaMateria, setNovaMateria] = useState(false);
   const trilha = useTarefa(topic ? `roadmap:${topic.subjectId}` : undefined);
   const temTrilha = useRoadmaps((s) => !!(topic && s.porMateria[topic.subjectId]));
+  const aiOn = useIALigada();
+  const materia = subjects.find((s) => s.id === topic?.subjectId);
+  const apagar = () => {
+    if (!materia) return;
+    const r = resumoDaMateria(materia.id);
+    if (!confirm(`Apagar a matéria "${materia.name}"?\n\nVai junto: ${r.topicos} tópico(s) com aulas e anotações, ${r.lousas} lousa(s)${r.temRoadmap ? ' e a trilha' : ''}.\nNão dá pra desfazer.`)) return;
+    apagarMateria(materia.id);
+    setTarget({ ...target, topicId: undefined });
+    toast({ title: `Matéria "${materia.name}" apagada.` });
+  };
   const prioridade = target.priority ?? 'NORMAL';
   const dias = target.deadline ? diffDays(target.deadline, toLocalDate()) : undefined;
 
@@ -75,6 +89,7 @@ function Target() {
             </div>
             <ProgressBar value={topic.mastery} />
           </div>
+          {!trilha.rodando && !temTrilha && aiOn && <PerguntasDaTrilha key={topic.subjectId} subjectId={topic.subjectId} interesseInicial={topic.title} />}
           {trilha.rodando && <p className="text-xs text-info">O professor está montando a trilha desta matéria (roadmap e primeiros tópicos). Pode continuar usando o app.</p>}
           {!trilha.rodando && trilha.erro && (
             <p className="text-xs text-warn">
@@ -136,6 +151,11 @@ function Target() {
             <Label>Descrição (opcional)</Label>
             <Textarea rows={2} value={target.description ?? ''} onChange={(e) => setTarget({ ...target, description: e.target.value || undefined })} />
           </label>
+          {materia && (
+            <button type="button" onClick={apagar} className="flex items-center gap-1 text-[11px] text-muted hover:text-danger">
+              <Trash2 size={12} /> Apagar a matéria "{materia.name}" inteira
+            </button>
+          )}
         </div>
       )}
       <TopicModal open={topicOpen} onClose={() => setTopicOpen(false)} onCreated={(topicId) => setTarget({ ...target, topicId })} />
@@ -145,6 +165,45 @@ function Target() {
         onCriada={() => setCalibrando(false)}
       />
     </Panel>
+  );
+}
+
+/**
+ * Antes de montar a trilha, o professor pergunta (Hugo, 12/11/2026: montar sem perguntar deu uma
+ * trilha genérica de Geografia). Tudo com atalho: 3 toques e pronto.
+ */
+export function PerguntasDaTrilha({ subjectId, interesseInicial }: { subjectId: string; interesseInicial: string }) {
+  const nome = useStudy((s) => s.subjects.find((x) => x.id === subjectId)?.name ?? '');
+  const [objetivo, setObjetivo] = useState('');
+  const [sabe, setSabe] = useState('');
+  const [interesse, setInteresse] = useState(interesseInicial.toLowerCase() === nome.toLowerCase() ? '' : interesseInicial);
+  const chip = (valor: string, atual: string, set: (v: string) => void) => (
+    <button key={valor} type="button" onClick={() => set(valor)} className={cn('rounded border px-2 py-1 text-[11px]', atual === valor ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted hover:text-fg')}>
+      {valor}
+    </button>
+  );
+  return (
+    <div className="space-y-2 rounded border border-info/60 bg-info/5 p-3">
+      <p className="text-sm text-fg">
+        <b className="text-info">Antes de montar a sua trilha de {nome}</b>, me conta 3 coisas (é assim que ela fica sua, e não um currículo genérico):
+      </p>
+      <div className="space-y-1">
+        <p className="text-[11px] text-muted">1. Pra que você quer aprender?</p>
+        <div className="flex flex-wrap gap-1.5">{['Curiosidade', 'Prova / faculdade', 'Trabalho', 'Viagem / dia a dia'].map((v) => chip(v, objetivo, setObjetivo))}</div>
+        <Input value={objetivo} onChange={(e) => setObjetivo(e.target.value)} placeholder="ou diga do seu jeito" className="text-xs" />
+      </div>
+      <div className="space-y-1">
+        <p className="text-[11px] text-muted">2. O que você já sabe?</p>
+        <div className="flex flex-wrap gap-1.5">{['Nada, do zero', 'O básico da escola', 'Já estudei, quero aprofundar'].map((v) => chip(v, sabe, setSabe))}</div>
+      </div>
+      <div className="space-y-1">
+        <p className="text-[11px] text-muted">3. O que mais te interessa nisso?</p>
+        <Input value={interesse} onChange={(e) => setInteresse(e.target.value)} placeholder="ex.: mapas, países, clima, relevo…" className="text-xs" />
+      </div>
+      <Button variant="primary" disabled={!objetivo.trim() && !sabe && !interesse.trim()} onClick={() => montarTrilha(subjectId, { conversa: { objetivo: objetivo.trim() || undefined, sabe: sabe || undefined, interesse: interesse.trim() || undefined } })}>
+        <Sparkles size={14} /> Montar a minha trilha
+      </Button>
+    </div>
   );
 }
 
