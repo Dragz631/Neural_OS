@@ -66,7 +66,7 @@ export function validarAdaptacao(bruto: unknown): Adaptacao {
   const itensDe = (lista: unknown): ItemRoadmap[] =>
     (Array.isArray(lista) ? lista : []).slice(0, MAX_ITENS).flatMap((i) => {
       const it = typeof i === 'string' ? { titulo: i } : ((i ?? {}) as Record<string, unknown>);
-      const t = texto(it.titulo, 48);
+      const t = texto(it.titulo, 64);
       return t ? [{ titulo: t, tipo: TIPOS_ITEM.includes(it.tipo as TipoItem) ? (it.tipo as TipoItem) : 'essencial' }] : [];
     });
   const acrescimos = (Array.isArray(o.acrescimos) ? o.acrescimos : []).slice(0, 10).flatMap((x) => {
@@ -77,7 +77,7 @@ export function validarAdaptacao(bruto: unknown): Adaptacao {
   });
   const novasEtapas = (Array.isArray(o.novasEtapas) ? o.novasEtapas : []).slice(0, 4).flatMap((x) => {
     const r = (x ?? {}) as Record<string, unknown>;
-    const titulo = texto(r.titulo, 48);
+    const titulo = texto(r.titulo, 64);
     const itens = itensDe(r.itens);
     return titulo && itens.length ? [{ titulo, porque: texto(r.porque, 140), itens, depoisDe: texto(r.depoisDe, 48) || undefined }] : [];
   });
@@ -102,7 +102,20 @@ export interface Roadmap {
 const MAX_ETAPAS = 14;
 const MAX_ITENS = 7;
 
-const texto = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
+/**
+ * Limpa e limita o texto sem cortar palavra no meio (antes saía "Baía de Todos os Santos, Guanaba").
+ * Título longo perde o fim na última palavra inteira, e um parêntese que ficaria aberto sai junto.
+ */
+const texto = (v: unknown, max: number): string => {
+  if (typeof v !== 'string') return '';
+  const t = v.replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  let c = t.slice(0, max);
+  const espaco = c.lastIndexOf(' ');
+  if (espaco > max * 0.5) c = c.slice(0, espaco);
+  if (c.lastIndexOf('(') > c.lastIndexOf(')')) c = c.slice(0, c.lastIndexOf('('));
+  return c.replace(/[\s,;:(-]+$/, '').trim();
+};
 
 /** Confere e conserta o que vier da IA. Lança erro se não dá pra montar um roadmap. */
 export function validarRoadmap(bruto: unknown, materia: string): Roadmap {
@@ -110,12 +123,12 @@ export function validarRoadmap(bruto: unknown, materia: string): Roadmap {
   const etapas: EtapaRoadmap[] = [];
   for (const e of (Array.isArray(o.etapas) ? o.etapas : []).slice(0, MAX_ETAPAS)) {
     const r = (e ?? {}) as Record<string, unknown>;
-    const titulo = texto(r.titulo, 48);
+    const titulo = texto(r.titulo, 64);
     if (!titulo) continue;
     const itens: ItemRoadmap[] = [];
     for (const i of (Array.isArray(r.itens) ? r.itens : []).slice(0, MAX_ITENS)) {
       const it = typeof i === 'string' ? { titulo: i } : ((i ?? {}) as Record<string, unknown>);
-      const t = texto(it.titulo, 48);
+      const t = texto(it.titulo, 64);
       if (!t) continue;
       const tipo = TIPOS_ITEM.includes(it.tipo as TipoItem) ? (it.tipo as TipoItem) : 'essencial';
       itens.push({ titulo: t, tipo });
