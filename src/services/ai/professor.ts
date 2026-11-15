@@ -86,7 +86,7 @@ O chute mostra COMO ele pensa e de onde partir: use as palavras e a ideia dele c
 Comece a explicação respondendo o chute, com carinho e sem julgamento: o que ele já acertou (diga!) e o que não é bem assim, e por quê. Se o chute mostrar uma ideia errada comum, desmonte ela com um exemplo. Se ele já sabe bastante, não repita o básico: avance. Depois siga a aula a partir dali.\n`;
 }
 
-export async function generateLesson(ctx: TopicContext, signal?: AbortSignal, reescrita?: PedidoReescrita, chute?: string): Promise<Lesson> {
+export async function generateLesson(ctx: TopicContext, signal?: AbortSignal, reescrita?: PedidoReescrita, chute?: string, comoChegou?: string): Promise<Lesson> {
   const slides = slidesDoTopico(ctx);
   return chatJSON(
     [
@@ -94,7 +94,7 @@ export async function generateLesson(ctx: TopicContext, signal?: AbortSignal, re
       {
         role: 'user',
         content: `${describe(ctx)}
-${slides ? `\n${slides}\n` : ''}${reescrita ? blocoReescrita(reescrita) : ''}${chute?.trim() ? blocoChute(ctx.topic.title, chute) : ''}
+${slides ? `\n${slides}\n` : ''}${reescrita ? blocoReescrita(reescrita) : ''}${chute?.trim() ? blocoChute(ctx.topic.title, chute) : ''}${comoChegou ? `\n${comoChegou}\n` : ''}
 Escreva no quadro negro a aula deste tópico, ajustada ao nível e às anotações do aluno.
 Se as anotações tiverem erro conceitual, corrija com gentileza na explicação.
 Depois desta aula você vai DESENHAR no quadro: escreva já pensando no desenho, com o caso concreto (números, etapas, partes, quem vem antes de quem) que o desenho vai mostrar. Exemplo e analogia antes da definição formal.

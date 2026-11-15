@@ -4,6 +4,7 @@ import { dicaDoBloco, MOTIVOS_PARADA, RESPIRACAO, restante, RITMOS, ritmoDa, rit
 import { toLocalDate } from '../domain/dates';
 import { sons } from '../services/sons';
 import { ritmoDeHoje, useFoco } from '../store/foco';
+import { useChegada } from '../store/chegada';
 import { useNav } from '../store/nav';
 import { useStudy } from '../store/study';
 import { cn } from '../lib/utils';
@@ -114,6 +115,8 @@ function ParadaModal({ aberto, onFechar }: { aberto: boolean; onFechar: () => vo
   const escolhido = MOTIVOS_PARADA.find((m) => m.id === motivo);
   const confirmar = () => {
     if (!motivo) return;
+    // Interrompido (a mãe chamou...): guarda onde parou, e o Lobby mostra "Voltei" pra retomar em 1 toque.
+    if (motivo === 'interrompido') useChegada.getState().marcarOndeParou({ topicId: s.topicId, ritmo: s.ritmo, blocos: Math.max(1, s.total - s.bloco + 1), em: Date.now() });
     useFoco.getState().parar(motivo);
     setMotivo(undefined);
     onFechar();

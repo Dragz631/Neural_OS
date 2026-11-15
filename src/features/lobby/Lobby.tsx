@@ -1,4 +1,6 @@
 import { NextStepBar } from '../../components/NextStepBar';
+import { Cheguei } from '../../components/Cheguei';
+import { useChegouHoje } from '../../store/chegada';
 import { NovidadesNotebook } from '../../components/NovidadesNotebook';
 import { ChamadaFaculdade } from '../faculdade/ChamadaFaculdade';
 import { GradeLobby } from './GradeLobby';
@@ -10,11 +12,14 @@ import { useTrofeus } from './useTrofeus';
 
 export default function Lobby() {
   useTrofeus(); // destrava e paga troféus mesmo com a aba de troféus fechada
+  const chegou = useChegouHoje();
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-4 p-4">
       <PrimeirasImpressoes />
-      <NextStepBar variant="hero" />
+      {/* Um card só no topo: Voltei > Hoje (depois do Cheguei) > Cheguei. O Próximo passo fica embaixo do Cheguei. */}
+      <Cheguei />
+      {!chegou && <NextStepBar variant="hero" />}
       <ChamadaFaculdade />
       <NovidadesNotebook />
       <GradeLobby />
