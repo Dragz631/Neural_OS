@@ -77,6 +77,7 @@ export async function gerarRoadmap(p: PedidoRoadmap, signal?: AbortSignal): Prom
         content: `Monte o ROADMAP de estudo de "${p.materia}"${p.objetivo ? ` (pra quê: ${p.objetivo})` : ''}, no estilo do roadmap.sh: um caminho completo, do zero até dominar, que a pessoa lê de cima pra baixo.
 ${blocoConversa(p.conversa)}${refazer}${p.topicosAtuais.length ? `Tópicos que o aluno já criou (aproveite estes nomes quando o assunto for o mesmo; se um deles é uma LISTA de interesses, tipo "a, b e c", não vire item: espalhe os assuntos pelas etapas certas): ${p.topicosAtuais.slice(0, 40).join('; ')}.\n` : ''}${blocoSlides(p.slides)}Regras:
 - TUDO em português do Brasil (títulos de etapa e de item). Nada de termo em inglês misturado.
+- NA RISCA: o conteúdo é o certo da matéria, sem buraco. Todo pré-requisito vem ANTES de quem depende dele. Se o objetivo é prova (escola, faculdade, ENEM, concurso), cubra tudo que costuma cair, na ordem de dependência. Cada etapa fecha com um item de "aplicar": resolver questões ou situações reais daquele assunto.
 - É pra ESTE aluno, não um currículo genérico de faculdade. Ferramenta ou sistema de profissional (software, padrões técnicos, siglas de especialista) só entra se o objetivo dele pedir; senão fica de fora ou, no máximo, "opcional" na última etapa.
 - De 6 a 12 etapas, na ordem de aprendizado (a espinha). Título curto, em português.
 - Em cada etapa, de 2 a 6 itens (os assuntos de lado). Cada item: "titulo" curto e "tipo":
@@ -91,4 +92,46 @@ Formato JSON:
     (raw) => validarRoadmap(raw, p.materia),
     signal,
   );
+}
+
+const REVISOR = `Você é o PROFESSOR REVISOR: um segundo especialista que confere a trilha de estudo que outro professor montou, antes de o aluno usar. Seja exigente e honesto.`;
+
+/**
+ * Trilha "na risca" (Hugo, 14/11/2026): uma segunda passada confere a trilha antes de salvar.
+ * Corrige buraco, pré-requisito fora de ordem, item fora do objetivo, repetição e termo em inglês.
+ * Se a revisão falhar ou vier quebrada, fica a trilha original (nunca piora).
+ */
+export async function revisarRoadmap(r: Roadmap, conversa: ConversaTrilha | undefined, signal?: AbortSignal): Promise<Roadmap> {
+  const atual = r.etapas.map((e, i) => `${i + 1}. ${e.titulo} — ${e.itens.map((it) => `${it.titulo} [${it.tipo}]`).join('; ')}`).join('\n');
+  try {
+    return await chatJSON(
+      [
+        { role: 'system', content: `${PROFESSOR}\n${REVISOR}` },
+        {
+          role: 'user',
+          content: `Trilha de "${r.materia}"${r.objetivo ? ` (objetivo: ${r.objetivo})` : ''}:
+${atual}
+${blocoConversa(conversa)}
+Confira e corrija:
+1. Falta algum assunto essencial pra esse objetivo? (buraco)
+2. Algum pré-requisito vem DEPOIS de quem precisa dele? (ordem)
+3. Tem item fora do objetivo do aluno, técnico demais pro nível dele, repetido ou em inglês?
+4. Cada etapa fecha com algo de aplicar (questões/situações)?
+Devolva a trilha INTEIRA já corrigida (mesmo formato) e a lista do que você mudou, em frases curtas. Se estava certa, "mudancas" vazia e a mesma trilha.
+Formato JSON:
+{"mudancas":["..."],"objetivo":"...","etapas":[{"titulo":"...","porque":"...","itens":[{"titulo":"...","tipo":"essencial"}]}]}`,
+        },
+      ],
+      (raw) => {
+        const o = (raw ?? {}) as Record<string, unknown>;
+        const corrigida = validarRoadmap(raw, r.materia);
+        const mudancas = (Array.isArray(o.mudancas) ? o.mudancas : []).filter((m): m is string => typeof m === 'string' && !!m.trim()).map((m) => m.trim().slice(0, 160)).slice(0, 8);
+        return { ...corrigida, objetivo: corrigida.objetivo ?? r.objetivo, conferida: mudancas };
+      },
+      signal,
+    );
+  } catch (e) {
+    if (signal?.aborted) throw e;
+    return r; // revisão falhou: fica a original, sem selo
+  }
 }

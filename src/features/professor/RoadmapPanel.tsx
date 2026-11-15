@@ -127,6 +127,20 @@ export function RoadmapPanel({ subjectId, onEstudar }: { subjectId: string; onEs
         </form>
       )}
       {roadmap.objetivo && <p className="mb-3 text-sm text-muted">{roadmap.objetivo}</p>}
+      {roadmap.conferida && (
+        <details className="mb-3 rounded border border-accent/40 bg-accent/5 p-2 text-xs">
+          <summary className="cursor-pointer text-accent">
+            ✓ Trilha conferida pelo professor revisor{roadmap.conferida.length ? ` · ${roadmap.conferida.length} ajuste(s)` : ' · estava certa'}
+          </summary>
+          {roadmap.conferida.length > 0 && (
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted">
+              {roadmap.conferida.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          )}
+        </details>
+      )}
       {visao === 'desenho' && lousa ? (
         <div className="h-[72vh] min-h-[420px] overflow-hidden rounded border border-line">
           <Board key={lousa.id} boardId={lousa.id} name={lousa.name} />

@@ -97,6 +97,8 @@ export interface Roadmap {
   etapas: EtapaRoadmap[];
   /** O que o aluno respondeu antes desta trilha (o Refazer reaproveita). */
   conversa?: ConversaTrilha;
+  /** O professor revisor conferiu a trilha: o que ele corrigiu (vazio = estava certa). Ausente = não conferida. */
+  conferida?: string[];
 }
 
 const MAX_ETAPAS = 14;

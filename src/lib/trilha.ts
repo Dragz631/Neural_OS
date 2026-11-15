@@ -1,5 +1,5 @@
 import { acharTopico, type ConversaTrilha } from '../domain/roadmap';
-import { gerarRoadmap } from '../services/ai/roadmap';
+import { gerarRoadmap, revisarRoadmap } from '../services/ai/roadmap';
 import { slidesDaMateria } from './notebookVivo';
 import { useRoadmaps } from '../store/roadmaps';
 import { useStudy } from '../store/study';
@@ -19,7 +19,7 @@ export function montarTrilha(subjectId: string, opcoes: { conversa?: ConversaTri
   const conversa = opcoes.conversa ?? atual?.conversa;
   void rodarTarefa(`roadmap:${subjectId}`, { rotulo: `Professor ${opcoes.refazer ? 'refazendo' : 'montando'} a trilha de ${subject.name}`, aba: 'professor', avisarPronto: `Trilha de ${subject.name} pronta` }, async (signal) => {
     const topicos = () => useStudy.getState().topics.filter((t) => t.subjectId === subjectId);
-    const roadmap = await gerarRoadmap(
+    const rascunho = await gerarRoadmap(
       {
         materia: subject.name,
         objetivo: conversa?.objetivo,
@@ -30,6 +30,8 @@ export function montarTrilha(subjectId: string, opcoes: { conversa?: ConversaTri
       },
       signal,
     );
+    // Na risca: o professor revisor confere (buraco, ordem, fora do objetivo) antes de salvar.
+    const roadmap = await revisarRoadmap(rascunho, conversa, signal);
     useRoadmaps.getState().salvar(subjectId, { ...roadmap, ...(conversa ? { conversa } : {}) });
     // A 1ª etapa vira tópicos de verdade: já dá pra pedir a aula do primeiro.
     let primeiro: string | undefined;
