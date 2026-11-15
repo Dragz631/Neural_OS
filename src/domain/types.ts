@@ -58,6 +58,18 @@ export interface Lesson {
   extras?: ExtraAula[];
   /** De qual slide veio cada coisa, com o trecho copiado e se o app achou ele no slide. */
   citacoes?: Citacao[];
+  /** Vídeos REAIS do YouTube que o professor escolheu pra esta aula (busca pela chave do aluno). */
+  videos?: VideoDaAula[];
+}
+
+export interface VideoDaAula {
+  id: string;
+  titulo: string;
+  canal: string;
+  /** Segundos. */
+  duracao: number;
+  /** Por que o professor escolheu este (1 frase). */
+  porque: string;
 }
 
 export interface ExtraAula {

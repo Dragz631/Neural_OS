@@ -28,6 +28,7 @@ import { ProvaPanel } from './ProvaPanel';
 import { ComecarFoco } from '../../components/Foco';
 import { NovidadesNotebook } from '../../components/NovidadesNotebook';
 import { BotaoTraveiBase } from '../../components/GavetaBase';
+import { VideosProfessor } from '../../components/VideosProfessor';
 import { useGavetaBase } from '../../store/gavetaBase';
 import { useBases } from '../../store/bases';
 import { tirarDaAula } from '../../store/aulaJunto';
@@ -472,6 +473,7 @@ function Blackboard({ topic }: { topic: Topic }) {
       {abaVisivel !== 'livre' && lesson && <TermometroAula topic={topic} lesson={lesson} />}
       {lesson && !!lesson.extras?.length && <MontadoJunto topic={topic} lesson={lesson} />}
       {lesson && !!lesson.citacoes?.length && <DeOndeVeio lesson={lesson} />}
+      {lesson && <VideosProfessor topic={topic} lesson={lesson} />}
 
       <LessonEditor key={lesson?.generatedAt ?? 'new'} open={editing} onClose={() => setEditing(false)} topic={topic} />
     </section>

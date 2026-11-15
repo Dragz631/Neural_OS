@@ -6,6 +6,7 @@ import { registrarConexoes } from './conexoes/rotas.ts';
 import { registrarFontes } from './fontes.ts';
 import { criarPastas, registrarPastas } from './pastas.ts';
 import { registrarDados } from './dados.ts';
+import { registrarYoutube } from './youtube.ts';
 
 // ─── "Backend" mínimo que roda dentro do servidor do Vite ────────────────────
 // 1) IA: o navegador pede por MOTOR (/ai/motor/<leve|professor|dificil>) e o
@@ -69,6 +70,7 @@ export function devApi(env: DevApiEnv): Plugin {
     name: 'neural-os-dev-api',
     configureServer(server) {
       registrarConexoes(server, path.resolve(import.meta.dirname, '..'));
+      registrarYoutube(server, path.resolve(import.meta.dirname, '..'));
       registrarFontes(server, path.resolve(import.meta.dirname, '..'));
       registrarPastas(server, pastas);
       registrarDados(server, path.resolve(import.meta.dirname, '..'), env.ARQUIVO_DADOS ?? 'dados.local.json');
