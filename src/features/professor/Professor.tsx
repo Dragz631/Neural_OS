@@ -15,6 +15,7 @@ import { topicPath, useStudy } from '../../store/study';
 import { TopicModal, TopicSelect } from '../../components/TopicPicker';
 import { Badge, Button, Empty, ErrorNote, Label, Modal, Panel, Textarea } from '../../components/ui';
 import { cn } from '../../lib/utils';
+import { useCelular } from '../../hooks/useCelular';
 import { QuadroProfessor } from './QuadroProfessor';
 import { QuadroLivre } from './QuadroLivre';
 import { ProgressoAula } from './ProgressoAula';
@@ -263,7 +264,25 @@ function Blackboard({ topic }: { topic: Topic }) {
   const lesson = topic.lesson;
   const baseGuardada = useBases((s) => s.bases.find((b) => b.topicId === topic.id));
 
-  const [aba, setAba] = useState<'prof' | 'livre'>('prof');
+  // A escolha do quadro fica guardada neste aparelho (no celular, "lado a lado" não cabe: vira o do professor).
+  const celular = useCelular();
+  const [aba, setAba] = useState<'prof' | 'livre' | 'lado'>(() => {
+    try {
+      const v = localStorage.getItem('neural-os-aparelho.quadro');
+      return v === 'livre' || v === 'lado' ? v : 'prof';
+    } catch {
+      return 'prof';
+    }
+  });
+  const escolherAba = (id: 'prof' | 'livre' | 'lado') => {
+    setAba(id);
+    try {
+      localStorage.setItem('neural-os-aparelho.quadro', id);
+    } catch {
+      // sem armazenamento: só nesta visita
+    }
+  };
+  const abaVisivel = celular && aba === 'lado' ? 'prof' : aba;
   const emAndamento = !!lesson && !lesson.concluidaEm && (Object.values(lesson.progresso ?? {}).some(Boolean) || !!lesson.minis?.some((m) => m.ok));
   const [pedindo, setPedindo] = useState(false);
   const [pedido, setPedido] = useState('');
@@ -305,7 +324,7 @@ function Blackboard({ topic }: { topic: Topic }) {
   };
 
   return (
-    <section data-tour="quadro" className="min-w-0 rounded border-4 border-line bg-panel-2 p-3 shadow-[inset_0_0_60px_rgba(0,0,0,0.6)] md:p-5">
+    <section data-tour="quadro" className={cn('min-w-0 rounded border-4 border-line bg-panel-2 p-3 shadow-[inset_0_0_60px_rgba(0,0,0,0.6)] md:p-5', abaVisivel === 'lado' && 'lg:col-span-2')}>
       <header className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
         <div className="flex items-center gap-3">
           <Orbe estado={loading ? 'thinking' : 'idle'} tamanho={64} />
@@ -419,21 +438,38 @@ function Blackboard({ topic }: { topic: Topic }) {
       )}
       {lesson && ctx && <ProgressoAula topic={topic} lesson={lesson} ctx={ctx} />}
 
-      <div className="mb-2 flex gap-1.5">
-        {([['prof', 'Quadro do professor'], ['livre', 'Meu quadro livre']] as const).map(([id, rotulo]) => (
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {(
+          [
+            ['prof', 'Quadro do professor'],
+            ['livre', 'Meu quadro livre'],
+            ...(celular ? [] : ([['lado', 'Lado a lado']] as const)),
+          ] as const
+        ).map(([id, rotulo]) => (
           <button
             key={id}
             type="button"
-            onClick={() => setAba(id)}
+            title={id === 'lado' ? 'A aula do professor e o seu quadro juntos: escreva do seu jeito enquanto vê a aula' : undefined}
+            onClick={() => escolherAba(id)}
             className={cn('fonte-titulo rounded border px-3 py-1 text-[10px] uppercase tracking-widest', aba === id ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted hover:text-fg')}
           >
             {rotulo}
           </button>
         ))}
       </div>
-      {/* Só o quadro ativo monta (Excalidraw escondido abre em branco). O desenho de cada um fica salvo. */}
-      {aba === 'prof' ? <QuadroProfessor topic={topic} lesson={lesson} /> : <QuadroLivre topic={topic} />}
-      {aba === 'prof' && lesson && <TermometroAula topic={topic} lesson={lesson} />}
+      {/* Só o quadro visível monta (Excalidraw escondido abre em branco). O desenho de cada um fica salvo.
+          "Lado a lado" (Hugo, 14/11): a aula e o quadro dele juntos, pra escrever do jeito dele enquanto vê. */}
+      {abaVisivel === 'lado' ? (
+        <div className="grid gap-2 md:grid-cols-2">
+          <QuadroProfessor topic={topic} lesson={lesson} />
+          <QuadroLivre topic={topic} />
+        </div>
+      ) : abaVisivel === 'prof' ? (
+        <QuadroProfessor topic={topic} lesson={lesson} />
+      ) : (
+        <QuadroLivre topic={topic} />
+      )}
+      {abaVisivel !== 'livre' && lesson && <TermometroAula topic={topic} lesson={lesson} />}
       {lesson && !!lesson.extras?.length && <MontadoJunto topic={topic} lesson={lesson} />}
       {lesson && !!lesson.citacoes?.length && <DeOndeVeio lesson={lesson} />}
 
