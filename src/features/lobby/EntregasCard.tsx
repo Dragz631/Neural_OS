@@ -1,55 +1,78 @@
-import { useMemo, useState } from 'react';
-import { ListChecks } from 'lucide-react';
-import { diffDays, formatShort, toLocalDate } from '../../domain/dates';
-import { ordenarPorPrazo, STATUS } from '../../domain/entregas';
-import { useEntregas } from '../../store/entregas';
+import { useEffect, useState } from 'react';
+import { Expand, ListChecks, RefreshCw } from 'lucide-react';
+import { quantoFalta } from '../../domain/prontidao';
+import { hojeTemQuePuxar, puxarPrazosDoNotion } from '../../lib/prazosNotion';
 import { Button, Empty, Panel } from '../../components/ui';
 import { CollegeTracker } from './CollegeTracker';
+import { BarraPronto, TelaCheiaProvas } from './PainelProvas';
+import { explicaPronto, TIPO_ROTULO, urgente, useLinhasPainel } from './painelProvasDados';
 
-/** As 3 entregas mais urgentes; "abrir" mostra o College Tracker completo. */
+/** Provas, testes e trabalhos: quanto falta e quanto já estudou. "Tela cheia" é pra mostrar. */
 export function EntregasCard() {
-  const lista = useEntregas((s) => s.lista);
-  const ciclar = useEntregas((s) => s.ciclarStatus);
+  const linhas = useLinhasPainel();
   const [aberto, setAberto] = useState(false);
-  const urgentes = useMemo(() => ordenarPorPrazo(lista), [lista]);
-  const hoje = toLocalDate();
+  const [cheia, setCheia] = useState(false);
+  const [puxando, setPuxando] = useState(false);
+  const [aviso, setAviso] = useState('');
+
+  const puxar = async (manual: boolean) => {
+    setPuxando(true);
+    const r = await puxarPrazosDoNotion();
+    setPuxando(false);
+    if (r.erro) setAviso(manual ? `Notion: ${r.erro}` : '');
+    else setAviso(r.novos ? `${r.novos} nova(s) do Notion` : manual ? 'Nada novo no Notion.' : '');
+  };
+
+  // Sozinho, no máximo a cada 6 h neste aparelho. Erro calado (o botão mostra o motivo).
+  useEffect(() => {
+    if (hojeTemQuePuxar()) void puxar(false);
+  }, []);
 
   return (
     <Panel
-      title={`Entregas // ${urgentes.length} aberta(s)`}
+      title={`Prazos // ${linhas.length}`}
       actions={
-        <Button className="px-2 py-1 text-[10px]" onClick={() => setAberto(true)}>
-          <ListChecks size={12} /> Abrir
-        </Button>
+        <>
+          <button type="button" onClick={() => void puxar(true)} disabled={puxando} className="text-muted hover:text-accent disabled:opacity-50" title="Puxar do Notion" aria-label="Puxar do Notion">
+            <RefreshCw size={12} className={puxando ? 'animate-spin' : ''} />
+          </button>
+          <Button className="px-2 py-1 text-[10px]" onClick={() => setCheia(true)} title="Tela cheia, pra mostrar">
+            <Expand size={12} />
+          </Button>
+          <Button className="px-2 py-1 text-[10px]" onClick={() => setAberto(true)}>
+            <ListChecks size={12} /> Abrir
+          </Button>
+        </>
       }
     >
-      {urgentes.length === 0 ? (
-        <Empty>Nenhum trabalho ou prova pendente.</Empty>
+      {linhas.length === 0 ? (
+        <Empty>Nenhuma prova, teste ou trabalho pendente.</Empty>
       ) : (
-        <ul className="space-y-1.5">
-          {urgentes.slice(0, 3).map((e) => {
-            const dias = e.prazo ? diffDays(e.prazo, hoje) : undefined;
-            return (
-              <li key={e.id} className="flex items-center gap-2 text-xs">
-                <button
-                  type="button"
-                  onClick={() => ciclar(e.id)}
-                  className="shrink-0 rounded border px-1.5 py-0.5 text-[9px] font-bold"
-                  style={{ borderColor: STATUS[e.status].cor, color: STATUS[e.status].cor }}
-                  title="Clique pra avançar o status"
-                >
-                  {STATUS[e.status].rotulo}
-                </button>
-                <span className="min-w-0 flex-1 truncate">{e.titulo}</span>
-                {e.prazo && (
-                  <span className={dias !== undefined && dias <= 2 ? 'text-danger' : 'text-muted'}>{formatShort(e.prazo)}</span>
-                )}
-              </li>
-            );
-          })}
+        <ul className="space-y-2.5">
+          {linhas.slice(0, 4).map(({ e, p }) => (
+            <li key={e.id} className="text-xs">
+              <div className="flex items-center gap-2">
+                <span className="shrink-0 text-[9px] font-bold text-muted">{TIPO_ROTULO[e.tipo]}</span>
+                <span className="min-w-0 flex-1 truncate" title={e.titulo}>
+                  {e.titulo}
+                </span>
+                <span title={quantoFalta(p.diasFaltam)} className={`shrink-0 ${urgente(p.diasFaltam) ? 'font-bold text-warn' : 'text-muted'}`}>{quantoFalta(p.diasFaltam, true)}</span>
+              </div>
+              <div className="mt-1 flex items-center gap-2">
+                <div className="flex-1">
+                  <BarraPronto p={p} />
+                </div>
+                <span className="shrink-0 text-[10px] text-muted" title={explicaPronto(p)}>
+                  {p.pct}%
+                </span>
+              </div>
+            </li>
+          ))}
         </ul>
       )}
+      {aviso && <p className="mt-2 text-[10px] text-muted">{aviso}</p>}
       <CollegeTracker open={aberto} onClose={() => setAberto(false)} />
+      {cheia && <TelaCheiaProvas onClose={() => setCheia(false)} />}
     </Panel>
   );
 }

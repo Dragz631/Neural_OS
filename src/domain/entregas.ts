@@ -4,7 +4,7 @@ import type { Id, LocalDate } from './types';
 
 export type StatusEntrega = 'pendente' | 'em_curso' | 'entregue';
 export type CategoriaEntrega = 'web' | 'paradigmas' | 'calculos' | 'estudos' | 'outro';
-export type TipoEntrega = 'trabalho' | 'prova' | 'exercicio' | 'outro';
+export type TipoEntrega = 'trabalho' | 'prova' | 'teste' | 'exercicio' | 'outro';
 
 export interface Entrega {
   id: Id;
@@ -23,6 +23,8 @@ export interface Entrega {
   entregueEm?: string;
   /** XP já pago (voltar o status e entregar de novo não paga outra vez). */
   xpPago?: boolean;
+  /** Minutos que ele estudou pra isso FORA do app (livro, aula, grupo). Entra na barra "pronto". */
+  minutosFora?: number;
 }
 
 export const CATEGORIA: Record<CategoriaEntrega, { rotulo: string; cor: string }> = {
@@ -40,7 +42,7 @@ export const STATUS: Record<StatusEntrega, { rotulo: string; cor: string }> = {
 };
 
 /** XP de cada tipo de entrega (pago uma vez, ao entregar). */
-export const XP_POR_TIPO: Record<TipoEntrega, number> = { prova: 200, trabalho: 150, exercicio: 80, outro: 60 };
+export const XP_POR_TIPO: Record<TipoEntrega, number> = { prova: 200, teste: 120, trabalho: 150, exercicio: 80, outro: 60 };
 
 /** pendente → em curso → entregue → pendente */
 export const proximoStatus = (s: StatusEntrega): StatusEntrega =>

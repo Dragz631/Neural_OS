@@ -41,7 +41,7 @@ export interface Importacao {
 
 const texto = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
 const lista = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter((x) => x && typeof x === 'object') : []);
-const TIPOS: TipoEntrega[] = ['trabalho', 'prova', 'exercicio', 'outro'];
+const TIPOS: TipoEntrega[] = ['trabalho', 'prova', 'teste', 'exercicio', 'outro'];
 const STATUS: StatusEntrega[] = ['pendente', 'em_curso', 'entregue'];
 
 /** Lê os dois arquivos ignorando o que vier quebrado (melhor importar 9 de 10 do que nada). */

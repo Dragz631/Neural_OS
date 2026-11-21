@@ -39,6 +39,7 @@ export function NovaEntregaForm() {
       <Select value={tipo} onChange={(e) => setTipo(e.target.value as TipoEntrega)}>
         <option value="trabalho">Trabalho</option>
         <option value="prova">Prova</option>
+        <option value="teste">Teste</option>
         <option value="exercicio">Exercícios</option>
         <option value="outro">Outro</option>
       </Select>

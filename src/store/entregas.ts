@@ -12,6 +12,8 @@ interface EntregasState {
   atualizar: (id: string, patch: Partial<Entrega>) => void;
   apagar: (id: string) => void;
   ciclarStatus: (id: string) => void;
+  /** "Estudei fora": soma minutos de estudo que não passaram pelo app (negativo corrige, nunca abaixo de 0). */
+  somarFora: (id: string, minutos: number) => void;
 }
 
 export const useEntregas = create<EntregasState>()(
@@ -24,6 +26,8 @@ export const useEntregas = create<EntregasState>()(
         return id;
       },
       atualizar: (id, patch) => set((s) => ({ lista: s.lista.map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
+      somarFora: (id, minutos) =>
+        set((s) => ({ lista: s.lista.map((x) => (x.id === id ? { ...x, minutosFora: Math.max(0, (x.minutosFora ?? 0) + minutos) } : x)) })),
       apagar: (id) => set((s) => ({ lista: s.lista.filter((x) => x.id !== id) })),
       ciclarStatus: (id) => {
         const atual = get().lista.find((x) => x.id === id);
