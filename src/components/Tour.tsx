@@ -95,7 +95,7 @@ const PASSOS: Passo[] = [
     aba: 'horario',
     alvo: 'aba-horario',
     titulo: 'Molda-Horário',
-    texto: 'No domingo, planeje a semana. Todo dia, diga a sua energia e quanto tempo tem: o dia se ajusta.',
+    texto: 'No domingo, planeje a semana. Todo dia, o Cheguei conta como você está e o dia se ajusta sozinho.',
     fala: 'Energia baixa hoje? Então blocos de 15 minutos e só uma coisa nova.',
   },
   {

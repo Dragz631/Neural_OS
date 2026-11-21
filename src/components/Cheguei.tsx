@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DoorOpen, Play, RotateCcw } from 'lucide-react';
 import { ANTES, TEMPOS } from '../domain/chegada';
+import type { Pratica, Preparo as TipoPreparo } from '../domain/neuro';
 import type { Energy } from '../domain/types';
 import { toLocalDate } from '../domain/dates';
 import { ritmoPor } from '../domain/foco';
@@ -130,6 +131,7 @@ function CardHoje() {
       <p className="text-xs text-muted">
         Plano: {hoje.plano.blocos} bloco(s) de {r.foco} min com {r.pausa} de pausa{hoje.plano.aquecimento ? ' · começa com 2 min de aquecimento' : ''}.
       </p>
+      {hoje.plano.preparo && <Preparo preparo={hoje.plano.preparo} />}
       {rodando && <p className="text-xs text-info">Estou preparando a aula. Toma uma água, já já está pronto (pode começar mesmo assim).</p>}
       {erro && <p className="text-xs text-warn">Não consegui preparar a aula agora ({erro}). Dá pra gerar lá no professor.</p>}
       {topico && (
@@ -143,6 +145,52 @@ function CardHoje() {
         </div>
       )}
     </section>
+  );
+}
+
+function ItemPreparo({ p, feito, onMarcar }: { p: Pratica; feito?: boolean; onMarcar?: () => void }) {
+  return (
+    <li className="flex items-start gap-2 text-xs">
+      {onMarcar ? (
+        <input type="checkbox" checked={!!feito} onChange={onMarcar} className="mt-0.5 accent-[var(--color-accent)]" aria-label={p.fazer} />
+      ) : (
+        <span className="mt-0.5 text-muted">·</span>
+      )}
+      <details className="min-w-0 flex-1">
+        <summary className="cursor-pointer list-none">
+          <span className={feito ? 'text-muted line-through' : 'text-fg'}>{p.fazer}</span> <span className="text-[10px] text-info">por quê?</span>
+        </summary>
+        <p className="mt-0.5 text-[11px] text-muted">{p.porque}</p>
+      </details>
+    </li>
+  );
+}
+
+/** Descompressão / preparo: o que fazer antes de abrir a aula, cada um com o porquê (pra ele aprender a se preparar sozinho). */
+function Preparo({ preparo }: { preparo: TipoPreparo }) {
+  const [feitos, setFeitos] = useState<string[]>([]);
+  const marcar = (id: string) => setFeitos((f) => (f.includes(id) ? f.filter((x) => x !== id) : [...f, id]));
+  return (
+    <div className="rounded border border-line bg-bg p-3">
+      <p className="mb-2 text-[10px] font-bold uppercase tracking-widest text-accent">
+        {preparo.titulo} {preparo.minutos > 0 && <span className="text-muted">· uns {preparo.minutos} min</span>}
+      </p>
+      <ul className="space-y-1.5">
+        {preparo.antes.map((p) => (
+          <ItemPreparo key={p.id} p={p} feito={feitos.includes(p.id)} onMarcar={() => marcar(p.id)} />
+        ))}
+      </ul>
+      {preparo.durante.length > 0 && (
+        <>
+          <p className="mb-1 mt-2.5 text-[10px] uppercase tracking-widest text-muted">Pra levar pro estudo</p>
+          <ul className="space-y-1.5">
+            {preparo.durante.map((p) => (
+              <ItemPreparo key={p.id} p={p} />
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 

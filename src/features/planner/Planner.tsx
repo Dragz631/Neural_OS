@@ -8,6 +8,7 @@ import type { Energy, Id, PlanItem, SessionKind, WeekPlan } from '../../domain/t
 import { useFontesSemana } from '../../hooks/useSemana';
 import { KIND_META, useToday } from '../../hooks/useToday';
 import { useNav } from '../../store/nav';
+import { useChegada } from '../../store/chegada';
 import { newId, selectDueTopics, useStudy } from '../../store/study';
 import { tamanhoSugerido } from '../../domain/revisao';
 import { TopicSelect } from '../../components/TopicPicker';
@@ -38,53 +39,37 @@ const ENERGY: { value: Energy; label: string; icon: typeof BatteryLow; hint: str
   { value: 2, label: 'Média', icon: BatteryMedium, hint: 'segue o plano, cortando o que não couber' },
   { value: 3, label: 'Alta', icon: BatteryFull, hint: 'plano completo' },
 ];
-const MINUTE_PRESETS = [15, 30, 60, 90, 120];
 
 function CheckinCard() {
   const { today, checkin, missions } = useToday();
-  const setCheckin = useStudy((s) => s.setCheckin);
   const go = useNav((s) => s.go);
-  const energy = checkin?.energy;
-  const minutes = checkin?.minutesAvailable;
+  const chegada = useChegada((s) => (s.hoje?.data === today ? s.hoje : undefined));
   // Tópico da revisão relâmpago: o que venceu há mais tempo, senão o Target.
   const alvoRevisao = useStudy((s) => selectDueTopics(s.topics)[0] ?? s.topics.find((t) => t.id === s.target.topicId));
 
-  const update = (patch: { energy?: Energy; minutesAvailable?: number }) =>
-    setCheckin({ date: today, energy: patch.energy ?? energy ?? 2, minutesAvailable: patch.minutesAvailable ?? minutes ?? 30 });
-
   return (
-    <Panel title={`Hoje (${WEEKDAYS[(new Date().getDay() + 6) % 7]}, ${formatShort(today)}): como você está?`}>
+    <Panel title={`Hoje (${WEEKDAYS[(new Date().getDay() + 6) % 7]}, ${formatShort(today)})`}>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="min-w-0 space-y-3">
-          <div>
-            <p className="mb-1.5 text-[10px] uppercase tracking-widest text-muted">Energia</p>
-            <div className="flex flex-wrap gap-2">
-              {ENERGY.map((e) => (
-                <Button key={e.value} variant={energy === e.value ? 'primary' : 'ghost'} onClick={() => update({ energy: e.value })} title={e.hint}>
-                  <e.icon size={14} /> {e.label}
-                </Button>
-              ))}
+          {/* Um check-in só (Hugo, 20/11/2026): o Cheguei, no Lobby. Aqui só mostra o que ele disse. */}
+          {checkin ? (
+            <div className="space-y-1 text-sm">
+              <p className="text-fg">
+                {checkin.chegadaEm ? `Chegou às ${checkin.chegadaEm}` : 'Hoje'} · energia <b>{ENERGY.find((e) => e.value === checkin.energy)?.label.toLowerCase()}</b> · {checkin.minutesAvailable} min
+              </p>
+              {chegada?.plano.preparo && <p className="text-xs text-muted">Preparo de hoje: {chegada.plano.preparo.titulo.toLowerCase()}.</p>}
+              <button type="button" className="text-[11px] text-muted underline hover:text-fg" onClick={() => { useChegada.getState().esquecerHoje(); go('lobby'); }}>
+                mudou alguma coisa? refaz o Cheguei
+              </button>
             </div>
-          </div>
-          <div>
-            <p className="mb-1.5 text-[10px] uppercase tracking-widest text-muted">Tempo livre hoje</p>
-            <div className="flex flex-wrap items-center gap-2">
-              {MINUTE_PRESETS.map((m) => (
-                <Button key={m} variant={minutes === m ? 'primary' : 'ghost'} onClick={() => update({ minutesAvailable: m })}>
-                  {m < 60 ? `${m} min` : `${m / 60}h`}
-                </Button>
-              ))}
-              <Input
-                type="number"
-                min={5}
-                step={5}
-                className="w-24"
-                placeholder="outro"
-                value={minutes && !MINUTE_PRESETS.includes(minutes) ? minutes : ''}
-                onChange={(e) => e.target.value && update({ minutesAvailable: Number(e.target.value) })}
-              />
+          ) : (
+            <div className="flex flex-wrap items-center gap-2 rounded border border-accent/40 bg-accent/5 p-2.5 text-xs">
+              <span className="flex-1">Você ainda não fez o <b>Cheguei</b> hoje. É lá que eu fico sabendo como você está, e o dia se ajusta sozinho.</span>
+              <Button variant="primary" className="px-2 py-1 text-[10px]" onClick={() => go('lobby')}>
+                Fazer o Cheguei
+              </Button>
             </div>
-          </div>
+          )}
           {checkin && <p className="text-xs text-muted">{ENERGY.find((e) => e.value === checkin.energy)?.hint}.</p>}
           {checkin && tamanhoSugerido(checkin.energy, checkin.minutesAvailable) === 'relampago' && alvoRevisao && (
             <div className="flex flex-wrap items-center gap-2 rounded border border-accent/40 bg-accent/5 px-2.5 py-1.5 text-xs">

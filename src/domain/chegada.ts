@@ -4,6 +4,7 @@
 // aquecimento (cabeça dispersa) e o que o professor precisa saber pra montar a aula.
 
 import { ritmoPor, type IdRitmo } from './foco';
+import { prepararCabeca, type Preparo } from './neuro';
 import type { Energy } from './types';
 
 export type EfeitoAntes = 'descansado' | 'disperso' | 'cansado' | 'neutro';
@@ -35,6 +36,8 @@ export interface PlanoDaChegada {
   fala: string;
   /** O que entra no pedido da aula (como ele chegou hoje). */
   paraAula: string;
+  /** Descompressão / preparo da cabeça (regras fixas de neurociência, domain/neuro.ts). Planos antigos não têm. */
+  preparo?: Preparo;
 }
 
 const efeitos = (c: Chegada) => new Set(c.antes.map((id) => ANTES.find((a) => a.id === id)?.efeito ?? 'neutro'));
@@ -62,5 +65,7 @@ export function planoDaChegada(c: Chegada): PlanoDaChegada {
     e.has('descansado') && !cansado ? 'Ele chegou descansado: dá pra ir um pouco mais fundo.' : '',
     `Ele tem uns ${c.minutos} minutos hoje (${blocos} bloco(s) de ${ritmoPor(ritmo).foco} min): a aula cabe nisso.`,
   ].filter(Boolean);
-  return { ritmo, blocos, aquecimento: disperso, fala, paraAula: `COMO ELE CHEGOU HOJE: ${partes.join(' ')}` };
+  const preparo = prepararCabeca({ disperso, cansado, descansado: e.has('descansado'), abas: c.antes.includes('abas'), energia: c.energia, minutos: c.minutos });
+  partes.push(`Antes de começar ele faz o preparo "${preparo.titulo}" (${preparo.antes.map((x) => x.id).join(', ')}).`);
+  return { ritmo, blocos, aquecimento: disperso, fala, paraAula: `COMO ELE CHEGOU HOJE: ${partes.join(' ')}`, preparo };
 }
