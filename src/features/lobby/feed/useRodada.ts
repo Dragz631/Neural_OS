@@ -15,6 +15,7 @@ import { useStudy } from '../../../store/study';
 import { rodarTarefa, useTarefa } from '../../../store/tarefas';
 import { useFontesSemana } from '../../../hooks/useSemana';
 import { treinar } from '../../../store/musculos';
+import { useDiarioSemana } from '../../../store/diarioSemana';
 
 // Lógica de uma rodada do feed: monta 5 cartões, conta combo e XP, manda erro
 // pro diário do tópico e, no fim, reagenda a revisão dos tópicos vencidos.
@@ -188,6 +189,7 @@ function fechar() {
   }
   usePresenca.getState().marcar(hoje);
   useFeed.getState().fecharRodada(hoje, maiorCombo);
+  useDiarioSemana.getState().rodada(resultados.length, resultados.filter((r) => r.acertou).length, maiorCombo);
   sons.fim();
   useRodadaStore.setState({ fase: 'fim' });
 }

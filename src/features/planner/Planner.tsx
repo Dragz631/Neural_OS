@@ -14,6 +14,7 @@ import { tamanhoSugerido } from '../../domain/revisao';
 import { TopicSelect } from '../../components/TopicPicker';
 import { Badge, Button, Empty, Input, Panel, Select } from '../../components/ui';
 import { cn } from '../../lib/utils';
+import { FeedbackSemana } from './FeedbackSemana';
 
 // Domingo: você monta a semana. Todo dia: diz sua energia e seu tempo, e o plano
 // do dia se ajusta (sem nunca zerar). Trabalho sem horário fixo não quebra a rotina.
@@ -25,10 +26,20 @@ export default function Planner() {
   // No domingo, o planejamento padrão é o da semana que vem.
   const isSunday = new Date().getDay() === 0;
   const [weekStart, setWeekStart] = useState(() => (isSunday ? addDays(weekStartOf(today), 7) : weekStartOf(today)));
+  // Domingo: a semana que está acabando; outro dia: a passada.
+  const [feedback, setFeedback] = useState<string | undefined>();
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-4 p-4">
       <CheckinCard />
+      <button
+        type="button"
+        onClick={() => setFeedback(isSunday ? weekStartOf(today) : addDays(weekStartOf(today), -7))}
+        className="fonte-titulo w-full rounded border border-line bg-panel px-3 py-2 text-left text-xs uppercase tracking-widest text-muted hover:border-accent hover:text-accent"
+      >
+        ★ Como foi a {isSunday ? 'semana' : 'semana passada'}? Ver o placar
+      </button>
+      {feedback && <FeedbackSemana weekStart={feedback} onClose={() => setFeedback(undefined)} />}
       <WeekBoard weekStart={weekStart} onShift={(w) => setWeekStart(addDays(weekStart, 7 * w))} />
     </div>
   );

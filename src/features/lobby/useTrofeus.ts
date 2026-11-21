@@ -7,6 +7,7 @@ import { useEntregas } from '../../store/entregas';
 import { selectDueTopics, streakDays, useStudy } from '../../store/study';
 import { toast } from '../../store/toast';
 import { useTrofeusPagos } from '../../store/trofeus';
+import { useDiarioSemana } from '../../store/diarioSemana';
 
 /** Troféus calculados agora + paga o XP dos recém-destravados (uma vez só). */
 export function useTrofeus() {
@@ -40,6 +41,7 @@ export function useTrofeus() {
     const novos = lista.filter((t) => t.destravado && !jaPagos.includes(t.id));
     if (novos.length === 0) return;
     useTrofeusPagos.getState().pagar(novos.map((t) => t.id));
+    useDiarioSemana.getState().trofeus(novos.map((t) => ({ id: t.id, nome: t.nome })));
     useStudy.getState().addXp(novos.reduce((s, t) => s + t.xp, 0));
     for (const t of novos) toast({ title: `Troféu: ${t.nome}`, description: t.xp ? `+${t.xp} XP` : 'Medalha (sem XP: XP só com aprendizado conferido)', variant: 'success' });
   }, [lista, pagos]);

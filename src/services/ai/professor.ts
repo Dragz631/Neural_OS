@@ -50,7 +50,7 @@ export function slidesDoTopico(ctx: TopicContext): string {
   const imp = useImportacao.getState();
   const fontes = fontesDoTopico(imp.porFonte[ctx.topic.subjectId], ctx.topic.title, ctx.parents.map((p) => p.title));
   if (fontes.length)
-    return `SLIDES DA FACULDADE DELE sobre isto (NotebookLM). Use como FONTE PRINCIPAL da aula, com os termos e exemplos deles, e cite o slide pelo nome ("no slide X..."):\n${fontes.map((f) => `### ${f.titulo}\n${f.trecho}`).join('\n\n')}`;
+    return `SLIDES DA FACULDADE DELE sobre isto (NotebookLM). Eles dizem O QUE cai e com quais termos: siga o conteúdo e os termos deles e cite o slide pelo nome ("no slide X..."). Mas NÃO reescreva o slide com outras palavras: na sala o professor dele já só lê o slide, e é isso que não ensina. Você entrega o que o slide não tem: de onde a ideia vem e pra que serve, a intuição (desenho/analogia), um exemplo resolvido passo a passo com o porquê de cada passo, e o erro que todo mundo comete:\n${fontes.map((f) => `### ${f.titulo}\n${f.trecho}`).join('\n\n')}`;
   const geral = imp.contexto[ctx.topic.subjectId];
   return geral ? `Material da faculdade dele nesta matéria (use se tiver a ver com o tópico):\n"""\n${geral.slice(0, 3000)}\n"""` : '';
 }

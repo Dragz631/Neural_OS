@@ -372,3 +372,28 @@ html .excalidraw .dropdown-menu,
 html .excalidraw .popover {
   border-radius: var(--raio);
 }
+
+/* Feedback de domingo ("semana concluída"): título entra grande, linhas sobem uma a uma. */
+@keyframes feedback-titulo {
+  0% { opacity: 0; transform: scale(1.6) skewX(-8deg); letter-spacing: 0.3em; filter: blur(6px); }
+  60% { opacity: 1; filter: blur(0); }
+  100% { opacity: 1; transform: scale(1) skewX(-8deg); letter-spacing: 0.02em; }
+}
+@keyframes feedback-sobe {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes feedback-estrela {
+  0% { opacity: 0; transform: scale(0.3) rotate(-40deg); }
+  70% { opacity: 1; transform: scale(1.25) rotate(8deg); }
+  100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+.feedback-titulo {
+  animation: feedback-titulo 700ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  text-shadow: 0 0 18px color-mix(in srgb, var(--color-accent) 55%, transparent), 0 3px 0 var(--color-bg);
+}
+.feedback-linha { animation: feedback-sobe 400ms ease-out both; }
+.feedback-estrela { animation: feedback-estrela 450ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both; }
+@media (prefers-reduced-motion: reduce) {
+  .feedback-titulo, .feedback-linha, .feedback-estrela { animation: none; }
+}
