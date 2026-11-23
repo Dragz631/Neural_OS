@@ -42,15 +42,16 @@ export const useGradeLobby = create<GradeState>()(
     // v3 (08/11/2026): widget "Foco" (estudo guiado) entra no primeiro espaço livre de quem já arrumou.
     {
       name: 'neural-os.lobby',
-      version: 7,
+      version: 10,
       migrate: (estado, versao) => {
         if (versao < 2) return { itens: [], iniciado: false } as never;
         let s = estado as { itens: ItemGrade[]; iniciado: boolean };
         if (!s.iniciado) return s as never;
         // Widget novo entra no primeiro espaço livre (v3: Foco; v4/v5, 08/11/2026: Tabuada, com a grade maior; v6: Músculos do cérebro).
-        for (const [id, w, h] of [['foco', 5, 3], ['tabuada', 3, 6], ['musculos', 4, 5], ['cronometro', 3, 4]] as const) {
+        for (const [id, w, h] of [['foco', 5, 3], ['tabuada', 3, 6], ['musculos', 4, 5], ['cronometro', 3, 4], ['dica', 9, 3]] as const) {
           if (s.itens.some((i) => i.id === id)) continue;
-          const livre = primeiroLivre(s.itens, w, h);
+          // Grade cheia: tenta menor (v9: Dica do professor).
+          const livre = primeiroLivre(s.itens, w, h) ?? (id === 'dica' ? primeiroLivre(s.itens, 4, 3) : undefined);
           if (livre) s = { ...s, itens: [...s.itens, { id, ...livre }] };
         }
         return s as never;

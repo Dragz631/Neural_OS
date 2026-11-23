@@ -114,8 +114,11 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
 
   // Pedido que veio de fora (o 😕 do termômetro): abre o chat e manda, sobre aquela parte.
   const pedidoFora = useRascunhos((s) => (s.pedidoChat?.topicId === topic.id ? s.pedidoChat : undefined));
+  // Um pedido só sai uma vez (em desenvolvimento o React roda o efeito duas vezes).
+  const jaEnviado = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (!pedidoFora || loading || !ctx || !aiOn) return;
+    if (!pedidoFora || loading || !ctx || !aiOn || jaEnviado.current === pedidoFora.chave) return;
+    jaEnviado.current = pedidoFora.chave;
     useRascunhos.getState().limparPedidoChat();
     mover({ aberto: true });
     enviar(pedidoFora.pedido, pedidoFora.tipo, pedidoFora.sobre);

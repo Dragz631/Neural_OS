@@ -10,6 +10,7 @@ import { FocoWidget } from './FocoWidget';
 import { TabuadaWidget } from './TabuadaWidget';
 import { MusculosWidget } from './MusculosWidget';
 import { CronometroWidget } from './CronometroWidget';
+import { DicaProfessorWidget } from './DicaProfessorWidget';
 import { LembreteWidget } from './LembreteWidget';
 import { LigacaoDoDia } from './LigacaoDoDia';
 import { MissoesHoje } from './MissoesHoje';
@@ -41,6 +42,7 @@ export const WIDGETS: DefWidget[] = [
   { id: 'tabuada', titulo: 'Tabuada', Componente: TabuadaWidget, padrao: { x: 9, y: 16, w: 3, h: 6 }, min: { w: 3, h: 5 } },
   { id: 'musculos', titulo: 'Músculos do cérebro', Componente: MusculosWidget, padrao: { x: 0, y: 19, w: 9, h: 4 }, min: { w: 3, h: 4 } },
   { id: 'cronometro', titulo: 'Cronômetro', Componente: CronometroWidget, padrao: { x: 9, y: 22, w: 3, h: 4 }, min: { w: 3, h: 4 } },
+  { id: 'dica', titulo: 'Dica do professor', Componente: DicaProfessorWidget, padrao: { x: 0, y: 23, w: 9, h: 3 }, min: { w: 3, h: 3 } },
   { id: 'abas', titulo: 'Troféus e mais', Componente: AbasLobby, padrao: { x: 0, y: 26, w: 12, h: 8 }, min: { w: 4, h: 3 } },
 ];
 

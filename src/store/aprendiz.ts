@@ -115,6 +115,7 @@ const NOME_AJUSTE: Record<string, string> = {
   resumo: 'pediu um resumo curto',
   pergunta: 'fez uma pergunta própria',
   discordo: 'discordou e pediu argumento',
+  lacuna: 'pediu pra trabalhar o que faltou numa prova',
 };
 
 /** As lembranças mais recentes, em texto pro professor (as 6 mais novas). */
