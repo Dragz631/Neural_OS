@@ -110,6 +110,11 @@ export function GradeLobby() {
         <Button variant={editando ? 'primary' : 'ghost'} className="px-2 py-1 text-[10px]" onClick={() => setEditando((v) => !v)} aria-pressed={editando}>
           <LayoutGrid size={12} /> {editando ? 'Pronto' : 'Organizar widgets'}
         </Button>
+        {!editando && ocultos.length > 0 && (
+          <button type="button" onClick={() => setEditando(true)} className="text-[11px] text-muted underline hover:text-accent">
+            {ocultos.length} widget{ocultos.length > 1 ? 's' : ''} fora da tela: {ocultos.map((w) => w.titulo).join(', ')}
+          </button>
+        )}
         {editando && (
           <>
             <Button className="px-2 py-1 text-[10px]" onClick={() => useGradeLobby.getState().restaurar(padraoDoLobby())}>

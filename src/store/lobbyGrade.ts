@@ -42,7 +42,7 @@ export const useGradeLobby = create<GradeState>()(
     // v3 (08/11/2026): widget "Foco" (estudo guiado) entra no primeiro espaço livre de quem já arrumou.
     {
       name: 'neural-os.lobby',
-      version: 10,
+      version: 11,
       migrate: (estado, versao) => {
         if (versao < 2) return { itens: [], iniciado: false } as never;
         let s = estado as { itens: ItemGrade[]; iniciado: boolean };

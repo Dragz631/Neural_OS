@@ -4,7 +4,8 @@
 // (ou passar da grade), nada se mexe e o widget volta pro lugar.
 
 export const COLUNAS = 12;
-export const LINHAS = 36;
+// 60 (era 36): com a grade cheia, widget novo ficava fora da tela sem aviso (Hugo, 23/11/2026).
+export const LINHAS = 60;
 export const ALTURA_LINHA = 56;
 export const ESPACO = 12;
 
