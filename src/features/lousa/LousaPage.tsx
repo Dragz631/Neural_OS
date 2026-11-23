@@ -227,6 +227,19 @@ function BoardList({ onClose, aoEscolher, className }: { onClose: () => void; ao
   );
 }
 
+/** "Impressão digital" do desenho: muda só quando algum elemento ou arquivo muda de verdade. */
+function assinaturaCena(elements: readonly ExcalidrawElement[], files?: BinaryFiles): string {
+  let s = '';
+  for (const e of elements) s += `${e.id}:${e.version}:${e.versionNonce};`;
+  return `${s}|${Object.keys(files ?? {}).sort().join(',')}`;
+}
+
+/** Posição e zoom da tela (vale guardar, mas não conta como "mexeu na lousa"). */
+function assinaturaVista(a: Partial<AppState> | undefined): string {
+  if (!a) return '';
+  return `${a.scrollX ?? 0},${a.scrollY ?? 0},${a.zoom?.value ?? 1},${a.viewBackgroundColor ?? ''}`;
+}
+
 /** Algo pra desenhar no quadro UMA vez (a `chave` fica gravada no quadro). Ex.: a aula do professor. */
 export interface DesenhoNovo {
   chave: string;
@@ -248,11 +261,21 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
   // Última mudança ainda não gravada (pra salvar na hora de sair da aba).
   const pending = useRef<{ elements: readonly ExcalidrawElement[]; appState: AppState; files: BinaryFiles } | null>(null);
   const selecaoAnterior = useRef('');
+  // O Excalidraw chama onChange a cada re-render, mesmo sem nada mudar. Sem isto,
+  // `touch` mexia na store → o quadro re-renderizava → onChange → touch... (laço de PUTs, 23/11).
+  const cenaGravada = useRef('');
+  const vistaGravada = useRef('');
+  /** Tem mudança de desenho esperando o timer (aí o timer também faz o `touch`). */
+  const cenaPendente = useRef(false);
 
   // initialData aceita Promise: o Excalidraw espera o IndexedDB carregar.
   const initialData = useMemo(
     () =>
       loadScene(boardId).then((s) => {
+        if (s) {
+          cenaGravada.current = assinaturaCena(s.elements, s.files);
+          vistaGravada.current = assinaturaVista(s.appState);
+        }
         const p = paletaQuadro();
         // Fundo transparente: quem pinta é o tema do app (o branco antigo vira transparente).
         if (s) return { elements: s.elements, appState: { ...s.appState, viewBackgroundColor: !s.appState.viewBackgroundColor || s.appState.viewBackgroundColor === '#ffffff' ? 'transparent' : s.appState.viewBackgroundColor }, files: s.files };
@@ -342,9 +365,23 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
         sel.definir(boardId, describeScene(els).text);
       }
     }
-    pending.current = { elements, appState, files };
+    // Nada mudou de verdade (só re-render): não grava nada.
+    const cena = assinaturaCena(elements, files);
+    const vista = assinaturaVista(appState);
+    const mudouCena = cena !== cenaGravada.current;
+    if (!mudouCena && vista === vistaGravada.current) return;
+    vistaGravada.current = vista;
     window.clearTimeout(saveTimer.current);
+    if (!mudouCena && !cenaPendente.current) {
+      // Só rolou/deu zoom: guarda a vista no IndexedDB, sem mexer na lista das lousas.
+      saveTimer.current = window.setTimeout(() => void saveScene(boardId, elements, appState, files), SAVE_DELAY);
+      return;
+    }
+    cenaGravada.current = cena;
+    cenaPendente.current = true;
+    pending.current = { elements, appState, files };
     saveTimer.current = window.setTimeout(() => {
+      cenaPendente.current = false;
       void saveScene(boardId, elements, appState, files);
       touch(boardId, elements.filter((e) => !e.isDeleted).length);
     }, SAVE_DELAY);

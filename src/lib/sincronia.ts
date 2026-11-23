@@ -87,12 +87,31 @@ async function aplicarRemoto(nome: string, valor: string, versao: number) {
   await registro.get(nome)?.persist.rehydrate();
 }
 
+/** Chaves com PUT a caminho: nunca manda dois da mesma chave ao mesmo tempo (o 2º daria 409). */
+const emVoo = new Set<string>();
+/** Mudou enquanto o PUT estava a caminho: manda de novo quando ele voltar. */
+const sujos = new Set<string>();
+
 async function enviar(nome: string, tentativa = 0): Promise<void> {
   agendados.delete(nome);
+  if (emVoo.has(nome)) {
+    sujos.add(nome);
+    return;
+  }
   const valor = ler(nome);
   if (valor === null) return;
   const c = canonico(valor);
   if (c === conhecido[nome]) return;
+  emVoo.add(nome);
+  try {
+    await enviarAgora(nome, valor, c, tentativa);
+  } finally {
+    emVoo.delete(nome);
+    if (sujos.delete(nome)) agendar(nome);
+  }
+}
+
+async function enviarAgora(nome: string, valor: string, c: string, tentativa: number): Promise<void> {
   try {
     const r = await fetch(`/api/dados/${encodeURIComponent(nome)}`, {
       method: 'PUT',
@@ -116,9 +135,28 @@ async function enviar(nome: string, tentativa = 0): Promise<void> {
   }
 }
 
+/** Junta as gravações: várias mudanças seguidas na mesma chave viram um PUT só. */
 function agendar(nome: string) {
   clearTimeout(agendados.get(nome));
   agendados.set(nome, setTimeout(() => void enviar(nome), 700));
+}
+
+/** Fechando a aba com envio agendado: manda já (keepalive), pra não esperar a próxima abertura. */
+function enviarPendentesAoSair() {
+  for (const [nome, t] of agendados) {
+    clearTimeout(t);
+    agendados.delete(nome);
+    const valor = ler(nome);
+    if (valor === null || canonico(valor) === conhecido[nome]) continue;
+    const body = JSON.stringify({ valor, base: versoes[nome] ?? -1, aparelho: aparelho() });
+    // keepalive tem limite de ~64 KB; se passar, fica no navegador e sobe na próxima abertura.
+    if (body.length > 60_000) continue;
+    try {
+      void fetch(`/api/dados/${encodeURIComponent(nome)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body, keepalive: true });
+    } catch {
+      // sobe na próxima abertura (conferirVersoes agenda tudo de novo)
+    }
+  }
 }
 
 /** O "armazém" que todos os stores usam (lib/persistir.ts): navegador + PC. */
@@ -220,6 +258,7 @@ function ouvirMudancas() {
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void conferirVersoes();
   });
+  window.addEventListener('pagehide', enviarPendentesAoSair);
 }
 
 /**
