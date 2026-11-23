@@ -5,6 +5,7 @@ import { basesParaIA } from './bases';
 import { musculosParaIA } from './musculos';
 import { chegadaParaIA } from './chegada';
 import { domingoParaIA } from './domingo';
+import { traveiParaIA } from './cartas';
 import { perfilExternoParaIA } from '../lib/perfilExterno';
 import { derivarPerfil, descreverPerfil, ENTREVISTA, normalizarRespostas, PERFIL_PADRAO, type IdPergunta, type PerfilAprendiz, type Respostas } from '../domain/aprendiz';
 
@@ -116,6 +117,7 @@ const NOME_AJUSTE: Record<string, string> = {
   pergunta: 'fez uma pergunta própria',
   discordo: 'discordou e pediu argumento',
   lacuna: 'pediu pra trabalhar o que faltou numa prova',
+  travei: 'apertou "Travei aqui" num pedaço da aula',
 };
 
 /** As lembranças mais recentes, em texto pro professor (as 6 mais novas). */
@@ -137,5 +139,5 @@ export const aprendizParaIA = () => {
   const comportamento = pedidos.length
     ? `O que ele já pediu ao professor nas aulas (comportamento do aluno, NÃO é matéria): ${pedidos.join(', ')}. Ensine já do jeito que ele mais pede (ex.: se pede muito desenho ou "mais fácil", comece desenhando e mais simples).`
     : '';
-  return [base, perfilExternoParaIA(), comportamento, memoriasParaIA(), basesParaIA(), focoParaIA(), musculosParaIA(), chegadaParaIA(), domingoParaIA()].filter(Boolean).join('\n').trim();
+  return [base, perfilExternoParaIA(), comportamento, memoriasParaIA(), basesParaIA(), focoParaIA(), musculosParaIA(), chegadaParaIA(), domingoParaIA(), traveiParaIA()].filter(Boolean).join('\n').trim();
 };

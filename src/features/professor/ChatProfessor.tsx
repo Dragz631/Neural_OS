@@ -18,6 +18,9 @@ import { useSelecaoQuadro } from '../../store/selecaoQuadro';
 import { useBoards } from '../lousa/boardsStore';
 import { Orbe } from '../../components/Orbe';
 import { useGavetaBase } from '../../store/gavetaBase';
+import { useCartas, type OrigemTravei } from '../../store/cartas';
+import { guardarCartaNaLousa } from '../lousa/traveiParaLousa';
+import { CartasTravei } from './CartasTravei';
 
 // Mini chat do professor, ao lado do quadro: pra ajustes rápidos ("mais fácil",
 // "desenha isso"), não pra aula inteira. Arrasta pra qualquer canto, prende na
@@ -57,6 +60,9 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
   const selecao = useSelecaoQuadro((s) => (s.boardId && s.boardId === quadroId ? s.texto : ''));
   const [usarSelecao, setUsarSelecao] = useState(true);
   const fim = useRef<HTMLDivElement>(null);
+  const caixa = useRef<HTMLElement>(null);
+  /** Texto selecionado na hora de apertar "Travei aqui" (o clique pode apagar a seleção). */
+  const selecionadoAntes = useRef<{ texto: string; noChat: boolean } | null>(null);
   const arrasto = useRef<{ dx: number; dy: number } | null>(null);
 
   useEffect(() => {
@@ -107,6 +113,45 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
       // Entregou a resposta explicada (degrau 5): a escada acaba, e o próximo é o exercício parecido dele.
       if (esc?.degrau === 5) useRascunhos.getState().guardarEscada(topic.id, undefined);
     });
+  };
+
+  // "Travei aqui": o pedaço apontado vira uma carta com mini lousa, presa ao chat, e vai pra Lousa.
+  const travei = () => {
+    if (!ctx) return;
+    const sel = selecionadoAntes.current;
+    selecionadoAntes.current = null;
+    const ultimaFala = [...msgs].reverse().find((m) => m.de === 'prof')?.texto;
+    let trecho = '';
+    let origem: OrigemTravei = 'texto';
+    if (usarSelecao && selecao) [trecho, origem] = [selecao, 'quadro'];
+    else if (sel?.texto) [trecho, origem] = [sel.texto, sel.noChat ? 'chat' : 'texto'];
+    else if (ultimaFala) [trecho, origem] = [ultimaFala, 'chat'];
+    if (!trecho.trim()) {
+      toast({ title: 'Aponta onde travou', description: 'Seleciona o pedaço (no quadro ou no texto da aula) e aperta "Travei aqui" de novo.' });
+      return;
+    }
+    trecho = trecho.trim().slice(0, 600);
+    const id = useCartas.getState().criar({ topicId: topic.id, topico: topic.title, materia: ctx.subject?.name, origem, trecho });
+    useAprendiz.getState().registrarAjuste('travei');
+    void (async () => {
+      try {
+        const r = await perguntarAoProfessor({
+          ctx,
+          aula: topic.lesson,
+          sobre: trecho,
+          historico: [],
+          pergunta: 'Travei aqui. Desenha e explica SÓ este pedaço, do zero, com um exemplo concreto, em no máximo 3 frases curtas. Não explique o resto da aula. Termine com UMA pergunta curta pra eu pensar (sem a resposta).',
+        });
+        useCartas.getState().atualizar(id, { texto: r.texto, cena: r.cena });
+        const carta = useCartas.getState().cartas.find((c) => c.id === id);
+        if (carta) {
+          await guardarCartaNaLousa(carta);
+          useCartas.getState().atualizar(id, { naLousa: true });
+        }
+      } catch (e) {
+        useCartas.getState().atualizar(id, { erro: `Não deu pra explicar agora: ${e instanceof Error ? e.message : 'erro'}. Tenta de novo.` });
+      }
+    })();
   };
 
   /** Copiar a resposta do professor: tudo bem, mas anotar com as suas palavras fixa mais. */
@@ -164,8 +209,13 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
       ? 'fixed bottom-0 right-0 top-[52px] w-[360px] border-l'
       : 'fixed rounded-lg border';
 
+  const rectChat = janela.preso ? { x: vw - L, y: 52, w: L, h: vh - 52 } : { x, y, w: L, h: A };
+
   return (
+    <>
+    <CartasTravei topicId={topic.id} chat={rectChat} celular={celular} />
     <aside
+      ref={caixa}
       className={cn('z-40 flex flex-col border-accent/50 bg-panel shadow-2xl', posicao)}
       style={!celular && !janela.preso ? { left: x, top: y, width: L, height: A } : undefined}
       aria-label="Chat com o professor"
@@ -290,6 +340,21 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
           </label>
         )}
         <div className="flex flex-wrap gap-1">
+          {/* Aponta o pedaço que travou: vira uma carta desenhada ao lado do chat (e vai pra Lousa). */}
+          <button
+            type="button"
+            disabled={!aiOn || !ctx}
+            onPointerDown={() => {
+              const s = window.getSelection();
+              const texto = s?.toString().trim() ?? '';
+              selecionadoAntes.current = texto ? { texto, noChat: !!(s?.anchorNode && caixa.current?.contains(s.anchorNode)) } : null;
+            }}
+            onClick={travei}
+            className="rounded border border-warn/70 bg-warn/10 px-2 py-1 text-[10px] font-bold text-warn hover:bg-warn/20 disabled:opacity-50"
+            title="Selecione o pedaço que não entendeu (no quadro ou no texto) e aperte: o professor desenha só aquilo numa carta"
+          >
+            Travei aqui
+          </button>
           {/* Travou numa conta que a aula supõe? Parêntese desenhado, sem parar a aula nem o chat. */}
           <button
             type="button"
@@ -326,5 +391,6 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
         </form>
       </div>
     </aside>
+    </>
   );
 }

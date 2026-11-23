@@ -24,6 +24,8 @@ export interface BoardMeta {
   quadroDe?: string;
   /** Quadro livre do aluno neste tópico (em branco, só dele). */
   livreDe?: string;
+  /** Cartas "Travei aqui" deste tópico (fica na Lousa, no grupo do professor). */
+  traveiDe?: string;
   /** Chaves das aulas já desenhadas aqui (aula nova é desenhada ao lado, uma vez só). */
   desenhados?: string[];
   elementCount: number;
@@ -55,7 +57,12 @@ interface BoardsState {
   marcarDesenhado: (id: string, chave: string) => void;
   /** Quadro em branco só do aluno, ao lado do quadro do professor (sem desenho da IA). */
   quadroLivreDoTopico: (topicId: string, nome: string) => string;
+  /** Lousa das cartas "Travei aqui" do tópico, no grupo do professor (sem trocar a lousa ativa). */
+  quadroTravei: (topicId: string, nome: string) => string;
 }
+
+/** Grupo da Lousa onde o professor guarda as cartas "Travei aqui". */
+export const GRUPO_TRAVEI = 'Travei aqui (do professor)';
 
 export const useBoards = create<BoardsState>()(
   persist(
@@ -107,6 +114,17 @@ export const useBoards = create<BoardsState>()(
         const id = newId('lousa');
         const now = new Date().toISOString();
         set((s) => ({ boards: [...s.boards, { id, name: `Livre: ${nome}`, topicId, livreDe: topicId, elementCount: 0, createdAt: now, updatedAt: now }] }));
+        return id;
+      },
+      quadroTravei: (topicId, nome) => {
+        const existente = get().boards.find((b) => b.traveiDe === topicId);
+        if (existente) return existente.id;
+        const id = newId('lousa');
+        const now = new Date().toISOString();
+        set((s) => ({
+          grupos: s.grupos.includes(GRUPO_TRAVEI) ? s.grupos : [...s.grupos, GRUPO_TRAVEI],
+          boards: [...s.boards, { id, name: `Travei: ${nome}`, topicId, traveiDe: topicId, grupo: GRUPO_TRAVEI, elementCount: 0, createdAt: now, updatedAt: now }],
+        }));
         return id;
       },
       marcarDesenhado: (id, chave) =>
