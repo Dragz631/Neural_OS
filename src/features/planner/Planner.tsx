@@ -15,6 +15,7 @@ import { TopicSelect } from '../../components/TopicPicker';
 import { Badge, Button, Empty, Input, Panel, Select } from '../../components/ui';
 import { cn } from '../../lib/utils';
 import { FeedbackSemana } from './FeedbackSemana';
+import { PlanejarSemana } from './PlanejarSemana';
 
 // Domingo: você monta a semana. Todo dia: diz sua energia e seu tempo, e o plano
 // do dia se ajusta (sem nunca zerar). Trabalho sem horário fixo não quebra a rotina.
@@ -40,6 +41,7 @@ export default function Planner() {
         ★ Como foi a {isSunday ? 'semana' : 'semana passada'}? Ver o placar
       </button>
       {feedback && <FeedbackSemana weekStart={feedback} onClose={() => setFeedback(undefined)} />}
+      <PlanejarSemana key={weekStart} weekStart={weekStart} />
       <WeekBoard weekStart={weekStart} onShift={(w) => setWeekStart(addDays(weekStart, 7 * w))} />
     </div>
   );
