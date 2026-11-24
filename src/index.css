@@ -430,6 +430,7 @@ html .excalidraw .popover {
   --barra-abas: 0px;
   --chat-cel: 44dvh; /* altura do chat do professor no celular */
   --topo-seguro: env(safe-area-inset-top, 0px);
+  --altura-nav: 52px; /* medida de verdade pelo Navbar */
 }
 @media (max-width: 767px) {
   :root {
@@ -626,4 +627,31 @@ html .excalidraw {
   .grafico-coluna {
     animation: none;
   }
+}
+
+/* ═══ Tela dividida (24/11/2026) ═════════════════════════════════════════════
+   Os painéis laterais (chat do professor, parêntese da base) se encaixam numa coluna
+   colada embaixo do menu, da altura da tela: empurram a página em vez de cobrir. */
+.coluna-encaixada {
+  position: sticky;
+  top: var(--altura-nav);
+  height: calc(100dvh - var(--altura-nav));
+}
+/* Arrastando o divisor: o cursor fica de "redimensionar" na tela toda e nada é selecionado
+   (nem o Excalidraw nem um vídeo roubam o arrasto). */
+.arrastando-divisor,
+.arrastando-divisor * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+.arrastando-divisor iframe,
+.arrastando-divisor canvas {
+  pointer-events: none;
+}
+/* Tablet em pé: o chat encaixa embaixo e a página ganha a mesma altura no fim. */
+:root {
+  --chat-embaixo: 42dvh;
+}
+.chat-embaixo main {
+  padding-bottom: var(--chat-embaixo);
 }

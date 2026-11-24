@@ -14,7 +14,8 @@ import { DesenhoBaseView } from './DesenhoBase';
 import { Orbe } from './Orbe';
 import { Button } from './ui';
 
-// "Travei numa base": um parêntese na aula. A gaveta abre por cima (embaixo, no celular),
+// "Travei numa base": um parêntese na aula. A gaveta se encaixa como coluna à direita, empurrando
+// a página (24/11/2026: antes cobria a aula); no celular sobe uma folha embaixo,
 // a aula fica parada onde estava. Quadros desenhados um por vez, no ritmo dele, e no fim
 // 1 pergunta pra conferir. Errou? Mostra de outro jeito. Fechou, volta pro mesmo ponto.
 
@@ -35,7 +36,7 @@ export function GavetaBase() {
     <>
       {celular && <div className="fixed inset-0 z-40 bg-black/50" onClick={() => useGavetaBase.getState().fechar()} aria-hidden />}
       <aside
-        className={cn('z-50 flex flex-col border-info/60 bg-panel shadow-2xl', celular ? 'fixed inset-x-0 bottom-0 h-[80dvh] rounded-t-xl border-t-2' : 'fixed bottom-0 right-0 top-[52px] w-[440px] border-l-2')}
+        className={cn('z-50 flex flex-col border-info/60 bg-panel shadow-2xl', celular ? 'fixed inset-x-0 bottom-0 h-[80dvh] rounded-t-xl border-t-2' : 'coluna-encaixada w-[min(440px,42vw)] shrink-0 border-l-2 shadow-none')}
         aria-label="Travei numa base"
       >
         <header className="flex items-center gap-2 border-b border-line px-3 py-2">

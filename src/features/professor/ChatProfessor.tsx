@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as PE } from 'react';
-import { BookPlus, MessageCircle, NotebookPen, PanelRightClose, PanelRightOpen, Send, Shapes, Trash2, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, BookPlus, MessageCircle, NotebookPen, PanelRightClose, Send, Shapes, Trash2, X } from 'lucide-react';
 import { guardarNasAnotacoes, porNaAula } from '../../store/aulaJunto';
 import { treinar } from '../../store/musculos';
 import { desistir, NOME_DEGRAU, novaEscada, pedeResposta, podeLiberar, subir, TENTATIVAS_PRA_LIBERAR, type Escada } from '../../domain/ajuda';
@@ -7,7 +7,7 @@ import type { Topic } from '../../domain/types';
 import { useStudy } from '../../store/study';
 import { toast } from '../../store/toast';
 import { useAI } from '../../hooks/useAI';
-import { useCelular } from '../../hooks/useCelular';
+import { useLarguraTela } from '../../hooks/useLarguraTela';
 import { cn } from '../../lib/utils';
 import { perguntarAoProfessor } from '../../services/ai/chatProfessor';
 import type { TopicContext } from '../../services/ai/professor';
@@ -22,11 +22,19 @@ import { useGavetaBase } from '../../store/gavetaBase';
 import { useCartas, type OrigemTravei } from '../../store/cartas';
 import { guardarCartaNaLousa } from '../lousa/traveiParaLousa';
 import { CartasTravei } from './CartasTravei';
+import { LIMITES, useDivisao } from '../../store/divisao';
+import { Divisor } from '../../components/Divisor';
+import { NaColunaLateral } from '../../components/ColunaLateral';
 
 // Mini chat do professor, ao lado do quadro: pra ajustes rápidos ("mais fácil",
-// "desenha isso"), não pra aula inteira. Arrasta pra qualquer canto, prende na
-// lateral, e no celular vira uma gaveta embaixo. Selecionar uma parte do quadro
-// diz ao professor de QUAL parte você está falando.
+// "desenha isso"), não pra aula inteira. Selecionar uma parte do quadro diz ao
+// professor de QUAL parte você está falando.
+// Tela dividida (Hugo, 24/11/2026: "parece que a janela não faz parte do site"): no PC e
+// no tablet o chat é uma COLUNA encaixada à direita, com divisor de arrastar, que empurra
+// a aula em vez de ficar por cima. No tablet em pé a coluna espremia a aula, então lá o
+// chat encaixa EMBAIXO (a página ganha espaço no fim, nada fica escondido atrás dele).
+// No celular é uma coisa por vez: a folha do chat ocupa a tela e "Ver a aula" volta num
+// toque (o chat fica guardado).
 
 const ATALHOS: { tipo: string; rotulo: string; pedido: string }[] = [
   { tipo: 'mais-facil', rotulo: 'Mais fácil', pedido: 'Explica essa parte de um jeito mais fácil, como se eu nunca tivesse visto.' },
@@ -48,14 +56,15 @@ const tituloDoDesenho = (m: MensagemChat) => (m.cena?.elementos.find((e) => e.ti
 
 /** Sem seleção: o mesmo array sempre (seletor do zustand não pode criar array novo). */
 const SEM_IDS: string[] = [];
-const L = 360;
-const A = 500;
 
 export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext }) {
-  const janela = useRascunhos((s) => s.chatJanela);
-  const mover = useRascunhos((s) => s.moverChat);
+  const aberto = useDivisao((s) => s.chatAberto);
+  const largura = useDivisao((s) => s.chatLargura);
+  const mudar = useDivisao((s) => s.mudar);
   const msgs = useRascunhos((s) => s.chat[topic.id]) ?? [];
-  const celular = useCelular();
+  const larguraTela = useLarguraTela();
+  const celular = larguraTela < 768;
+  const embaixo = !celular && larguraTela < 1024;
   const aiOn = useIALigada();
   const { run, loading, error } = useAI();
   const [texto, setTexto] = useState('');
@@ -63,19 +72,26 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
   const selecao = useSelecaoQuadro((s) => (s.boardId && s.boardId === quadroId ? s.texto : ''));
   const selecaoIds = useSelecaoQuadro((s) => (s.boardId && s.boardId === quadroId ? s.ids : SEM_IDS));
   const [usarSelecao, setUsarSelecao] = useState(true);
-  const fim = useRef<HTMLDivElement>(null);
+  const rolagem = useRef<HTMLDivElement>(null);
   const caixa = useRef<HTMLElement>(null);
   /** Texto selecionado na hora de apertar "Travei aqui" (o clique pode apagar a seleção). */
   const selecionadoAntes = useRef<{ texto: string; noChat: boolean } | null>(null);
-  const arrasto = useRef<{ dx: number; dy: number } | null>(null);
+  const larguraAntes = useRef(largura);
 
   useEffect(() => {
     setUsarSelecao(true);
   }, [selecao]);
-  // Chaves de propósito: no Chrome novo scrollIntoView devolve uma Promise, e efeito não pode devolver nada além de função.
+  // Desce até a última mensagem rolando SÓ a caixa do chat (scrollIntoView rolaria a página junto).
+  // Tablet: com o chat embaixo, a página ganha esse espaço no fim (dá pra rolar até o último botão).
   useEffect(() => {
-    void fim.current?.scrollIntoView({ block: 'end' });
-  }, [msgs.length, loading, janela.aberto]);
+    if (!aberto || !embaixo) return;
+    document.documentElement.classList.add('chat-embaixo');
+    return () => document.documentElement.classList.remove('chat-embaixo');
+  }, [aberto, embaixo]);
+  useEffect(() => {
+    const el = rolagem.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [msgs.length, loading, aberto]);
 
   // "Ajustes nesta aula": pedidos feitos depois que a aula atual foi escrita.
   const desde = topic.lesson ? new Date(topic.lesson.generatedAt).getTime() : 0;
@@ -171,88 +187,70 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
     if (!pedidoFora || loading || !ctx || !aiOn || jaEnviado.current === pedidoFora.chave) return;
     jaEnviado.current = pedidoFora.chave;
     useRascunhos.getState().limparPedidoChat();
-    mover({ aberto: true });
+    mudar({ chatAberto: true });
     enviar(pedidoFora.pedido, pedidoFora.tipo, pedidoFora.sobre);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- só reage a um pedido novo (ou ao fim do anterior)
   }, [pedidoFora?.chave, loading, ctx, aiOn]);
 
-  // Posição da janela flutuante (padrão: canto de baixo à direita), sempre dentro da tela.
-  const vw = typeof window !== 'undefined' ? window.innerWidth : 1200;
-  const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-  const x = Math.max(8, Math.min(vw - L - 8, janela.x < 0 ? vw - L - 24 : janela.x));
-  const y = Math.max(56, Math.min(vh - A - 8, janela.y < 0 ? vh - A - 24 : janela.y));
-
-  const comecarArrasto = (e: PE) => {
-    if (janela.preso || celular) return;
-    (e.target as HTMLElement).setPointerCapture(e.pointerId);
-    arrasto.current = { dx: e.clientX - x, dy: e.clientY - y };
-  };
-  const arrastar = (e: PE) => {
-    if (!arrasto.current) return;
-    mover({ x: e.clientX - arrasto.current.dx, y: e.clientY - arrasto.current.dy });
-  };
-  const soltar = () => {
-    arrasto.current = null;
-  };
-
-  if (!janela.aberto) {
+  if (!aberto) {
     return (
       <button
         type="button"
-        onClick={() => mover({ aberto: true })}
+        onClick={() => mudar({ chatAberto: true })}
         data-tour="chat"
         className="btn fixed bottom-[calc(var(--barra-abas)+1rem)] right-4 z-40 flex min-h-11 items-center gap-2 rounded-full border border-accent bg-panel px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-accent shadow-lg hover:bg-accent/10"
-        title="Ajustes rápidos com o professor: mais fácil, desenha isso, um exemplo..."
+        title="Abre o chat ao lado da aula (a tela se divide): mais fácil, desenha isso, um exemplo..."
       >
         <MessageCircle size={16} /> Perguntar ao professor
       </button>
     );
   }
 
-  const posicao = celular
-    ? 'folha-sobe fixed inset-x-0 bottom-[var(--barra-abas)] h-[var(--chat-cel)] rounded-t-xl border-t'
-    : janela.preso
-      ? 'fixed bottom-0 right-0 top-[52px] w-[360px] border-l'
-      : 'fixed rounded-lg border';
+  const [minL, maxL] = LIMITES.chat;
+  // A coluna nunca come mais que 40% da tela: a aula continua sendo o principal.
+  const maxTela = Math.max(minL, Math.min(maxL, Math.round(larguraTela * 0.4)));
+  const larguraVisivel = Math.min(largura, maxTela);
 
-  const rectChat = janela.preso ? { x: vw - L, y: 52, w: L, h: vh - 52 } : { x, y, w: L, h: A };
-
-  return (
-    <>
-    <CartasTravei topicId={topic.id} chat={rectChat} celular={celular} />
+  const caixaChat = (
     <aside
       ref={caixa}
-      className={cn('z-40 flex flex-col border-accent/50 bg-panel shadow-2xl', posicao)}
-      style={!celular && !janela.preso ? { left: x, top: y, width: L, height: A } : undefined}
+      className={cn(
+        'flex flex-col bg-panel',
+        celular
+          ? 'folha-sobe fixed inset-x-0 bottom-0 z-50 rounded-t-xl border-t border-accent/50 shadow-2xl'
+          : embaixo
+            ? 'folha-sobe fixed inset-x-0 bottom-0 z-30 h-[var(--chat-embaixo)] border-t-2 border-accent/50'
+            : 'coluna-encaixada z-30 shrink-0 border-l border-accent/40',
+      )}
+      style={celular ? { top: 'calc(var(--topo-seguro) + 0.75rem)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : embaixo ? undefined : { width: larguraVisivel }}
       aria-label="Chat com o professor"
     >
-      <header
-        onPointerDown={comecarArrasto}
-        onPointerMove={arrastar}
-        onPointerUp={soltar}
-        className={cn('flex items-center gap-2 border-b border-line px-3 py-2', !janela.preso && !celular && 'cursor-move select-none')}
-      >
+      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
         <Orbe estado={loading ? 'thinking' : 'idle'} tamanho={28} />
         <div className="min-w-0 flex-1">
           <p className="fonte-titulo truncate text-[10px] uppercase tracking-[0.2em] text-accent">Prof. A.Ilson</p>
           <p className="text-[10px] text-muted">{ajustesAula ? `${ajustesAula} ajuste${ajustesAula > 1 ? 's' : ''} nesta aula` : 'ajustes rápidos da aula'}</p>
         </div>
-        {!celular && (
-          <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => mover({ preso: !janela.preso })} className="toque-icone rounded text-muted hover:text-accent" title={janela.preso ? 'Soltar (janela flutuante)' : 'Prender na lateral'}>
-            {janela.preso ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
-          </button>
-        )}
         {msgs.length > 0 && (
-          <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => confirm('Apagar a conversa deste tópico?') && useRascunhos.getState().limparChat(topic.id)} className="toque-icone rounded text-muted hover:text-danger" title="Apagar a conversa">
+          <button type="button" onClick={() => confirm('Apagar a conversa deste tópico?') && useRascunhos.getState().limparChat(topic.id)} className="toque-icone rounded text-muted hover:text-danger" title="Apagar a conversa">
             <Trash2 size={14} />
           </button>
         )}
-        <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => mover({ aberto: false })} className="toque-icone rounded text-muted hover:text-fg" title="Fechar">
-          <X size={15} />
-        </button>
+        {celular ? (
+          // Celular: uma coisa por vez. Volta pra aula num toque; a conversa fica onde estava.
+          <button type="button" onClick={() => mudar({ chatAberto: false })} className="flex min-h-11 items-center gap-1.5 rounded border border-accent/60 px-3 text-[11px] font-bold uppercase tracking-wider text-accent" title="Volta pra aula (o chat fica guardado)">
+            <BookOpen size={14} /> Ver a aula
+          </button>
+        ) : (
+          <button type="button" onClick={() => mudar({ chatAberto: false })} className="toque-icone rounded text-muted hover:text-fg" title="Fechar o chat (a aula volta a ocupar a tela toda)">
+            <PanelRightClose size={15} />
+          </button>
+        )}
       </header>
 
-      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3 text-sm">
+      <CartasTravei topicId={topic.id} />
+
+      <div ref={rolagem} className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain p-3 text-sm">
         {msgs.length === 0 && (
           <p className="text-xs leading-relaxed text-muted">
             Travou numa parte? <b className="text-fg">Selecione ela no quadro</b> e aperte um botão aqui embaixo, ou escreva. É pra ajuste rápido: o professor responde curto e, se ajudar, desenha.
@@ -308,7 +306,6 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
         ))}
         {loading && <Pensando texto="o professor está pensando" />}
         {error && <p className="text-xs text-warn">{error}</p>}
-        <div ref={fim} />
       </div>
 
       <div className="space-y-2 border-t border-line p-2">
@@ -409,6 +406,24 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
         </form>
       </div>
     </aside>
-    </>
+  );
+
+  if (celular || embaixo) return caixaChat;
+  return (
+    <NaColunaLateral>
+      <Divisor
+        rotulo="Largura do chat"
+        valor={larguraVisivel}
+        min={minL}
+        max={maxTela}
+        className="coluna-encaixada z-30"
+        aoComecar={() => (larguraAntes.current = larguraVisivel)}
+        // O chat está à direita: arrastar pra esquerda (dx negativo) deixa ele mais largo.
+        aoMover={(dx) => mudar({ chatLargura: Math.min(maxTela, larguraAntes.current - dx) })}
+        aoTeclar={(passo) => mudar({ chatLargura: Math.min(maxTela, larguraVisivel - passo) })}
+        aoResetar={() => mudar({ chatLargura: 380 })}
+      />
+      {caixaChat}
+    </NaColunaLateral>
   );
 }

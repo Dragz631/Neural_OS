@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { aoMudarSincronia, estadoSincronia } from '../lib/sincronia';
 import { AvatarPerfil } from './AvatarAscii';
 import { Cpu, Link2, Palette, Settings, Smartphone, Zap } from 'lucide-react';
@@ -31,9 +31,21 @@ export function Navbar() {
   }, []);
   const { level, into, needed } = levelFromXp(xp);
   const sinc = useSyncExternalStore(aoMudarSincronia, estadoSincronia);
+  // A altura real do menu (ele quebra em 2 linhas em tela estreita) vira --altura-nav:
+  // a coluna lateral (chat encaixado) começa colada embaixo dele e cabe inteira na tela.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const medir = () => document.documentElement.style.setProperty('--altura-nav', `${Math.round(el.getBoundingClientRect().height)}px`);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   return (
-    <nav className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur" style={{ paddingTop: 'var(--topo-seguro)' }}>
+    <nav ref={nav} className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur" style={{ paddingTop: 'var(--topo-seguro)' }}>
       <div className="mx-auto flex min-h-12 max-w-[1500px] items-center gap-x-4 gap-y-1 px-4 py-2">
         <button type="button" onClick={() => go('lobby')} className="flex items-center gap-2 text-accent">
           <span className="h-2 w-2 rounded-full bg-accent shadow-[0_0_8px_var(--color-accent)]" />

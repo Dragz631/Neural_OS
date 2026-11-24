@@ -7,6 +7,7 @@ import { TarefasBar } from './components/TarefasBar';
 import { FocoMotor } from './components/Foco';
 import { GavetaBase } from './components/GavetaBase';
 import { Tour } from './components/Tour';
+import { ColunaLateralSlot } from './components/ColunaLateral';
 import { useBackupAutomatico } from './hooks/useBackupAutomatico';
 import { TABS, useNav, type TabId } from './store/nav';
 
@@ -45,16 +46,23 @@ export default function App() {
   return (
     <div className="min-h-screen">
       <Navbar />
-      <TarefasBar />
       <FocoMotor />
-      <GavetaBase />
       <Tour />
-      {tab !== 'lobby' && <NextStepBar />}
-      <main>
-        <Suspense fallback={<div className="p-8 text-center text-xs text-muted">carregando…</div>}>
-          <Page />
-        </Suspense>
-      </main>
+      {/* Tela dividida: a página à esquerda; à direita, colados no menu, os painéis encaixados
+          (chat do professor, parêntese da base). Eles empurram a página, não ficam por cima. */}
+      <div className="flex items-start">
+        <div className="min-w-0 flex-1">
+          <TarefasBar />
+          {tab !== 'lobby' && <NextStepBar />}
+          <main>
+            <Suspense fallback={<div className="p-8 text-center text-xs text-muted">carregando…</div>}>
+              <Page />
+            </Suspense>
+          </main>
+        </div>
+        <ColunaLateralSlot />
+        <GavetaBase />
+      </div>
       <AbasCelular />
       <Toaster />
     </div>
