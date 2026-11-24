@@ -12,7 +12,7 @@ import { useNav } from '../../store/nav';
 import { rodarTarefa, useTarefa } from '../../store/tarefas';
 import { useIALigada } from '../../store/conexoes';
 import { topicPath, useStudy } from '../../store/study';
-import { TopicModal, TopicSelect } from '../../components/TopicPicker';
+import { MateriaPicker, TopicModal } from '../../components/TopicPicker';
 import { Badge, Button, Empty, ErrorNote, Label, Modal, Panel, Textarea } from '../../components/ui';
 import { cn } from '../../lib/utils';
 import { useCelular } from '../../hooks/useCelular';
@@ -109,11 +109,10 @@ Não dá pra desfazer (faça um backup em Configurações se tiver dúvida).`;
     <div className="mx-auto max-w-[1500px] space-y-4 p-4">
       <Panel>
         <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-[240px] flex-1">
-            <Label>Aula de hoje</Label>
-            <TopicSelect value={topicId} onChange={escolher} />
-          </label>
-          <Button onClick={() => setNewTopicOpen(true)}>+ Novo tópico</Button>
+          <div className="min-w-[240px] flex-1">
+            <Label>Aula de hoje: qual matéria?</Label>
+            <MateriaPicker value={topicId} onChange={escolher} onNovoTopico={() => setNewTopicOpen(true)} />
+          </div>
           {topic && <ComecarFoco topicId={topic.id} />}
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">

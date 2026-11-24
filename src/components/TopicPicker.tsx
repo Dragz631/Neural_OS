@@ -1,13 +1,16 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { ChevronDown, Plus } from 'lucide-react';
 import type { Id } from '../domain/types';
 import { useStudy } from '../store/study';
 import { LANGUAGES, SUBJECT_COLORS } from '../domain/catalog';
 import { Button, Input, Label, Modal, Select } from './ui';
+import { cn } from '../lib/utils';
+import { proximoDaMateria } from '../lib/oQueEstudar';
 
-/** Select de tópico agrupado por matéria. */
-export function TopicSelect({ value, onChange, allowEmpty }: { value?: Id; onChange: (id: Id | undefined) => void; allowEmpty?: string }) {
-  const subjects = useStudy((s) => s.subjects);
+/** Select de tópico agrupado por matéria (com `subjectId`, só os tópicos dela). */
+export function TopicSelect({ value, onChange, allowEmpty, subjectId }: { value?: Id; onChange: (id: Id | undefined) => void; allowEmpty?: string; subjectId?: Id }) {
+  const todas = useStudy((s) => s.subjects);
+  const subjects = useMemo(() => (subjectId ? todas.filter((x) => x.id === subjectId) : todas), [todas, subjectId]);
   const topics = useStudy((s) => s.topics);
   return (
     <Select value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)}>
@@ -24,6 +27,77 @@ export function TopicSelect({ value, onChange, allowEmpty }: { value?: Id; onCha
         </optgroup>
       ))}
     </Select>
+  );
+}
+
+/**
+ * Escolher o que estudar = escolher só a matéria (Hugo, 23/11/2026). O Neural-OS acha o próximo
+ * tópico dela (trilha, senão o primeiro não dominado). Escolher tópico na mão fica escondido.
+ */
+export function MateriaPicker({ value, onChange, onNovoTopico }: { value?: Id; onChange: (id: Id) => void; onNovoTopico?: () => void }) {
+  const subjects = useStudy((s) => s.subjects);
+  const atual = useStudy((s) => s.topics.find((t) => t.id === value));
+  const [porque, setPorque] = useState<{ topicId: Id; texto: string } | undefined>();
+  const [aviso, setAviso] = useState<string | undefined>();
+  const [manual, setManual] = useState(false);
+  const escolher = (subjectId: Id) => {
+    const p = proximoDaMateria(subjectId);
+    setManual(false);
+    if (!p) {
+      setPorque(undefined);
+      setAviso('Você já provou tudo dessa matéria. Agora é revisar (Próximo passo) ou pedir mais trilha no Roadmap.');
+      return;
+    }
+    setAviso(undefined);
+    setPorque({ topicId: p.topicId, texto: p.porque });
+    onChange(p.topicId);
+  };
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap gap-1.5">
+        {subjects.map((s) => {
+          const ativa = atual?.subjectId === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => escolher(s.id)}
+              className={cn('flex max-w-full items-center gap-1.5 rounded border px-2.5 py-1 text-xs transition-colors', ativa ? 'border-accent bg-accent/10 text-fg' : 'border-line text-muted hover:border-accent/60 hover:text-fg')}
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.color }} />
+              <span className="truncate">{s.name}</span>
+            </button>
+          );
+        })}
+      </div>
+      {aviso ? (
+        <p className="text-[11px] text-warn">{aviso}</p>
+      ) : atual ? (
+        <p className="text-[11px] leading-snug text-muted">
+          <span className="text-accent">Próximo:</span> <b className="text-fg">{atual.title}</b>
+          {porque?.topicId === atual.id && <> · {porque.texto}</>}
+        </p>
+      ) : (
+        <p className="text-[11px] text-muted">Toque na matéria: o professor já sabe onde você parou.</p>
+      )}
+      {atual && (
+        <button type="button" onClick={() => setManual((m) => !m)} className="flex items-center gap-1 text-[10px] text-muted hover:text-fg">
+          <ChevronDown size={11} className={cn('transition-transform', manual && 'rotate-180')} /> escolher outro tópico dessa matéria
+        </button>
+      )}
+      {manual && atual && (
+        <div className="flex flex-wrap gap-2">
+          <div className="min-w-[200px] flex-1">
+            <TopicSelect subjectId={atual.subjectId} value={value} onChange={(id) => id && onChange(id)} />
+          </div>
+          {onNovoTopico && (
+            <Button onClick={onNovoTopico}>
+              <Plus size={14} /> Novo tópico
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -11,7 +11,7 @@ import { diffDays, formatShort, toLocalDate } from '../../domain/dates';
 import type { Priority } from '../../domain/types';
 import { useNav } from '../../store/nav';
 import { topicPath, useStudy } from '../../store/study';
-import { TopicModal, TopicSelect } from '../../components/TopicPicker';
+import { MateriaPicker, TopicModal } from '../../components/TopicPicker';
 import { NovaMateriaModal } from '../materia/NovaMateriaModal';
 import { Badge, Button, Input, Label, Panel, ProgressBar, Select, Textarea } from '../../components/ui';
 
@@ -118,16 +118,9 @@ function Target() {
               <Sparkles size={14} /> Quero aprender outra coisa
             </Button>
           </div>
-          <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-            <label className="block">
-              <Label>O que estou aprendendo</Label>
-              <TopicSelect value={target.topicId} onChange={(topicId) => setTarget({ ...target, topicId })} />
-            </label>
-            <div className="flex items-end">
-              <Button onClick={() => setTopicOpen(true)}>
-                <Plus size={14} /> Novo tópico
-              </Button>
-            </div>
+          <div className="block">
+            <Label>Qual matéria agora?</Label>
+            <MateriaPicker value={target.topicId} onChange={(topicId) => setTarget({ ...target, topicId })} onNovoTopico={() => setTopicOpen(true)} />
           </div>
           <div className="grid gap-2 sm:grid-cols-[1fr_150px_130px]">
             <label className="block">
