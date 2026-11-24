@@ -19,8 +19,12 @@ import type { Plugin } from 'vite';
 // nunca manda esses cabeçalhos.
 
 const PIN_VALE_MS = 10 * 60 * 1000;
-const SESSAO_VALE_MS = 12 * 60 * 60 * 1000;
+/** Entrou uma vez (senha ou PIN), vale 30 dias, mesmo se o PC reiniciar (Hugo, 24/11/2026). */
+const SESSAO_VALE_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_ERROS = 5;
+/** Senha errada 5 vezes: trava 15 min (só ele usa; isso segura quem tentar adivinhar). */
+const TRAVA_SENHA_MS = 15 * 60 * 1000;
+const SENHA_MIN = 6;
 const COOKIE = 'neural_acesso';
 
 interface Estado {
@@ -29,8 +33,22 @@ interface Estado {
   subindo: boolean;
   erro?: string;
   pin?: { codigo: string; ate: number; erros: number };
+  /** Sessões: hash do token → validade. Ficam salvas em disco (arquivo .local.json). */
   sessoes: Map<string, number>;
+  /** Ele quer o túnel aberto: se cair, religa sozinho. */
+  querAberto: boolean;
+  senha?: { sal: string; hash: string };
+  senhaErros: number;
+  travadoAte: number;
 }
+
+interface Guardado {
+  senha?: { sal: string; hash: string };
+  sessoes?: Record<string, number>;
+}
+
+const hashToken = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
+const hashSenha = (senha: string, sal: string) => crypto.scryptSync(senha, sal, 64).toString('hex');
 
 interface Instalacao {
   fase: 'parado' | 'baixando' | 'pronto' | 'erro';
@@ -86,23 +104,37 @@ const igual = (a: string, b: string): boolean => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 
-const PAGINA_PIN = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Neural-OS</title>
-<style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#070b08;color:#cfe8cf;font:16px/1.5 ui-monospace,Consolas,monospace;padding:16px}
+const ESTILO = `:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#070b08;color:#cfe8cf;font:16px/1.5 ui-monospace,Consolas,monospace;padding:16px}
 main{width:100%;max-width:360px;border:1px solid #1f3a1f;border-radius:6px;padding:24px;background:#0b110c}
 h1{font-size:13px;letter-spacing:.25em;text-transform:uppercase;color:#7ee05a;margin:0 0 12px}p{margin:0 0 16px;color:#8fae8f;font-size:14px}
-input{width:100%;font:inherit;font-size:28px;letter-spacing:.4em;text-align:center;padding:12px;border-radius:4px;border:1px solid #2c4d2c;background:#070b08;color:#e6f5e6}
+input{width:100%;font:inherit;font-size:20px;text-align:center;padding:12px;border-radius:4px;border:1px solid #2c4d2c;background:#070b08;color:#e6f5e6}
+input.pin{font-size:28px;letter-spacing:.4em}
 button{width:100%;margin-top:12px;padding:12px;font:inherit;font-weight:700;border:0;border-radius:4px;background:#6cc04a;color:#07110a}button:disabled{opacity:.5}
-#e{min-height:1.5em;margin-top:12px;color:#f0b050;font-size:14px}
-</style></head><body><main><h1>Neural-OS</h1><p>Digite o PIN de 6 dígitos que está aparecendo no seu computador (botão Celular, lá em cima).</p>
-<form id="f"><input id="p" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" autofocus><button id="b">Entrar</button></form><div id="e"></div></main>
+a{display:block;margin-top:16px;color:#8fae8f;font-size:13px;text-align:center}
+#e{min-height:1.5em;margin-top:12px;color:#f0b050;font-size:14px}`;
+
+/** A tela de entrar: com senha criada, pede a senha (o celular pode salvar); senão, o PIN. */
+function paginaEntrar(temSenha: boolean): string {
+  const formSenha = `<p>Digite a sua senha do Neural-OS. Depois disso, este celular fica conectado por 30 dias.</p>
+<form id="f" data-campo="senha"><input type="text" name="username" value="hugo" autocomplete="username" hidden><input id="p" type="password" name="password" autocomplete="current-password" placeholder="senha" autofocus><button id="b">Entrar</button></form>`;
+  const formPin = (id: string) => `<p>Digite o PIN de 6 dígitos que está aparecendo no seu computador (botão Celular, lá em cima).</p>
+<form id="${id}" data-campo="pin"><input class="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000"${id === 'f' ? ' autofocus' : ''}><button>Entrar</button></form>`;
+  const corpo = temSenha ? `<div id="vs">${formSenha}<a href="#" id="t">Entrar com PIN</a></div><div id="vp" hidden>${formPin('f2')}<a href="#" id="t2">Entrar com senha</a></div>` : formPin('f');
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#070b08"><title>Neural-OS</title>
+<style>${ESTILO}</style></head><body><main><h1>Neural-OS</h1>${corpo}<div id="e"></div></main>
 <script>
-const f=document.getElementById('f'),p=document.getElementById('p'),e=document.getElementById('e'),b=document.getElementById('b');
+const e=document.getElementById('e');
+function ligar(f){if(!f)return;const p=f.querySelector('input:not([hidden])'),b=f.querySelector('button'),campo=f.dataset.campo;
 f.addEventListener('submit',async(ev)=>{ev.preventDefault();b.disabled=true;e.textContent='';
-try{const r=await fetch('/__acesso/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:p.value.trim()})});
+try{const r=await fetch('/__acesso/entrar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({[campo]:p.value.trim()})});
 const d=await r.json().catch(()=>({}));if(r.ok){location.reload();return}e.textContent=d.erro||'Não deu certo.';}catch{e.textContent='Sem conexão. Tente de novo.'}
-b.disabled=false;p.value='';p.focus();});
+b.disabled=false;p.value='';p.focus();});}
+ligar(document.getElementById('f'));ligar(document.getElementById('f2'));
+const vs=document.getElementById('vs'),vp=document.getElementById('vp');
+document.getElementById('t')?.addEventListener('click',(ev)=>{ev.preventDefault();vs.hidden=true;vp.hidden=false;e.textContent='';});
+document.getElementById('t2')?.addEventListener('click',(ev)=>{ev.preventDefault();vp.hidden=true;vs.hidden=false;e.textContent='';});
 </script></body></html>`;
+}
 
 /** Onde está o cloudflared: variável, pasta .ferramentas do projeto, ou o PATH. */
 async function acharCloudflared(raiz: string, env: Record<string, string>): Promise<string | null> {
@@ -131,8 +163,30 @@ function urlDeDownload(): string | null {
   return null; // macOS vem em .tgz: brew install cloudflared
 }
 
-export function acessoRemoto(env: Record<string, string>, raiz: string): Plugin {
-  const estado: Estado = { subindo: false, sessoes: new Map() };
+export function acessoRemoto(env: Record<string, string>, raiz: string, mode = 'development'): Plugin {
+  const estado: Estado = { subindo: false, sessoes: new Map(), querAberto: false, senhaErros: 0, travadoAte: 0 };
+  // O servidor de teste tem o seu próprio arquivo: nunca mexe na senha nem nas sessões de verdade.
+  const arquivo = path.join(raiz, mode === 'teste' ? 'acesso-teste.local.json' : 'acesso.local.json');
+  const carregado = (async () => {
+    try {
+      const g = JSON.parse(await fs.readFile(arquivo, 'utf8')) as Guardado;
+      estado.senha = g.senha;
+      const agora = Date.now();
+      for (const [k, ate] of Object.entries(g.sessoes ?? {})) if (ate > agora) estado.sessoes.set(k, ate);
+    } catch {
+      /* primeira vez: sem senha e sem sessões */
+    }
+  })();
+  const salvar = async () => {
+    const g: Guardado = { senha: estado.senha, sessoes: Object.fromEntries(estado.sessoes) };
+    await fs.writeFile(arquivo, JSON.stringify(g, null, 2), 'utf8');
+  };
+  const novaSessao = async (res: ServerResponse) => {
+    const token = crypto.randomBytes(32).toString('hex');
+    estado.sessoes.set(hashToken(token), Date.now() + SESSAO_VALE_MS);
+    await salvar();
+    res.setHeader('Set-Cookie', `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${SESSAO_VALE_MS / 1000}`);
+  };
   let instalacao: Instalacao = { fase: 'parado' };
 
   const novoPin = () => {
@@ -140,14 +194,18 @@ export function acessoRemoto(env: Record<string, string>, raiz: string): Plugin 
     return estado.pin;
   };
 
-  const fechar = () => {
+  /** Derruba o túnel. As sessões de 30 dias continuam (pra isso existe "desconectar todos"). */
+  const derrubarTunel = () => {
     estado.proc?.kill();
     estado.proc = undefined;
     estado.url = undefined;
-    estado.erro = undefined;
     estado.subindo = false;
+  };
+  const fechar = () => {
+    estado.querAberto = false;
+    derrubarTunel();
+    estado.erro = undefined;
     estado.pin = undefined;
-    estado.sessoes.clear();
   };
 
   return {
@@ -162,13 +220,33 @@ export function acessoRemoto(env: Record<string, string>, raiz: string): Plugin 
         return typeof a === 'object' && a ? a.port : (server.config.server.port ?? 5173);
       };
 
+      const log = server.config.logger;
+      /** O link no terminal, grande, pra achar fácil (Hugo, 24/11/2026: abrir no celular sem caçar). */
+      const avisarNoTerminal = (url: string) => {
+        const linha = '─'.repeat(url.length + 4);
+        const como = estado.senha ? 'Entre com a sua senha (fica 30 dias conectado).' : `PIN: ${estado.pin?.codigo ?? '—'}  (vale 10 min; crie uma senha no botão Celular do app)`;
+        log.info(`\n  📱 Neural-OS no celular (qualquer rede):\n  ┌${linha}┐\n  │  ${url}  │\n  └${linha}┘\n  ${como}\n`, { timestamp: false });
+      };
+      let tentativas = 0;
+      const religar = () => {
+        if (!estado.querAberto) return;
+        tentativas += 1;
+        const espera = Math.min(60_000, 3_000 * tentativas);
+        log.warn(`  📱 O túnel do celular caiu. Religando em ${Math.round(espera / 1000)} s… (o link vai mudar)`, { timestamp: true });
+        setTimeout(() => {
+          if (estado.querAberto && !estado.proc) abrir().catch((e) => (estado.erro = e instanceof Error ? e.message : String(e)));
+        }, espera);
+      };
+
       const abrir = async () => {
         if (estado.proc || estado.subindo) return;
         const bin = await acharCloudflared(raiz, env);
         if (!bin) throw new Error('O túnel (cloudflared) ainda não está instalado.');
+        await carregado;
+        estado.querAberto = true;
         estado.subindo = true;
         estado.erro = undefined;
-        novoPin();
+        if (!estado.senha) novoPin();
         const proc = spawn(bin, ['tunnel', '--url', `http://localhost:${porta()}`, '--no-autoupdate'], { windowsHide: true });
         estado.proc = proc;
         const ler = (b: Buffer) => {
@@ -176,26 +254,29 @@ export function acessoRemoto(env: Record<string, string>, raiz: string): Plugin 
           if (m && !estado.url) {
             estado.url = m[0];
             estado.subindo = false;
+            tentativas = 0;
+            avisarNoTerminal(m[0]);
           }
         };
         proc.stdout.on('data', ler);
         proc.stderr.on('data', ler);
+        // Caiu (internet, Cloudflare, PC dormiu): se ele ainda quer aberto, religa sozinho.
         proc.on('exit', (code) => {
-          if (estado.proc === proc) {
-            const faltou = !estado.url;
-            fechar();
-            if (faltou) estado.erro = `O túnel fechou antes de abrir (código ${code}). Confira a internet e tente de novo.`;
-          }
+          if (estado.proc !== proc) return;
+          const faltou = !estado.url;
+          derrubarTunel();
+          if (faltou) estado.erro = `O túnel fechou antes de abrir (código ${code}). Tentando de novo…`;
+          religar();
         });
         proc.on('error', (e) => {
           fechar();
           estado.erro = `Não consegui iniciar o túnel: ${e.message}`;
         });
-        // Se em 60 s não veio o endereço, desiste.
+        // Se em 60 s não veio o endereço, derruba e tenta de novo.
         setTimeout(() => {
           if (estado.proc === proc && !estado.url) {
-            fechar();
-            estado.erro = 'O túnel demorou demais pra abrir. Confira a internet e tente de novo.';
+            estado.erro = 'O túnel demorou demais pra abrir. Tentando de novo…';
+            proc.kill();
           }
         }, 60_000);
       };
@@ -233,9 +314,19 @@ export function acessoRemoto(env: Record<string, string>, raiz: string): Plugin 
 
       const sessaoValida = (req: IncomingMessage): boolean => {
         const token = lerCookie(req, COOKIE);
-        const ate = token ? estado.sessoes.get(token) : undefined;
+        const ate = token ? estado.sessoes.get(hashToken(token)) : undefined;
         return !!ate && ate > Date.now();
       };
+
+      // Abre sozinho no `npm run dev` (não no servidor de teste). Desligar: NEURAL_CELULAR=nao no .env.local.
+      if (mode !== 'teste' && env.NEURAL_CELULAR !== 'nao') {
+        server.httpServer?.once('listening', () => {
+          void acharCloudflared(raiz, env).then((bin) => {
+            if (bin) abrir().catch((e) => (estado.erro = e instanceof Error ? e.message : String(e)));
+            else log.info('  📱 Pra abrir no celular, instale o túnel: botão Celular, lá em cima no app.', { timestamp: false });
+          });
+        });
+      }
 
       // WebSocket (atualização ao vivo do Vite) não passa pelos middlewares. De fora (celular pelo
       // túnel), NUNCA abre: o Vite recarrega a página toda vez que essa conexão cai, e no iPhone ela
@@ -265,7 +356,8 @@ export function acessoRemoto(env: Record<string, string>, raiz: string): Plugin 
                 url: estado.url,
                 pin: p?.codigo,
                 pinExpiraEm: p?.ate,
-                aparelhos: estado.sessoes.size,
+                aparelhos: [...estado.sessoes.values()].filter((ate) => ate > Date.now()).length,
+                temSenha: !!estado.senha,
                 erro: estado.erro,
                 podeInstalar: urlDeDownload() !== null,
               });
@@ -282,6 +374,25 @@ export function acessoRemoto(env: Record<string, string>, raiz: string): Plugin 
             }
             if (url === '/__acesso/fechar') {
               fechar();
+              return responder(res, 200, { ok: true });
+            }
+            if (url === '/__acesso/senha') {
+              const { senha } = await lerCorpo(req);
+              if (typeof senha !== 'string' || senha.length < SENHA_MIN) return responder(res, 400, { erro: `A senha precisa de pelo menos ${SENHA_MIN} caracteres.` });
+              await carregado;
+              const sal = crypto.randomBytes(16).toString('hex');
+              estado.senha = { sal, hash: hashSenha(senha, sal) };
+              estado.senhaErros = 0;
+              estado.travadoAte = 0;
+              // Trocou a senha: quem entrou com a antiga sai.
+              estado.sessoes.clear();
+              await salvar();
+              return responder(res, 200, { ok: true });
+            }
+            if (url === '/__acesso/desconectar') {
+              await carregado;
+              estado.sessoes.clear();
+              await salvar();
               return responder(res, 200, { ok: true });
             }
             if (url === '/__acesso/instalar') {
@@ -304,9 +415,26 @@ export function acessoRemoto(env: Record<string, string>, raiz: string): Plugin 
 
         if (url === '/__acesso/entrar' && req.method === 'POST') {
           try {
-            const { pin } = await lerCorpo(req);
-            const p = estado.pin;
+            await carregado;
+            const { pin, senha } = await lerCorpo(req);
             await new Promise((r) => setTimeout(r, 700)); // freia tentativa em massa
+            if (typeof senha === 'string') {
+              if (!estado.senha) return responder(res, 409, { erro: 'Ainda não tem senha. Entre com o PIN.' });
+              if (estado.travadoAte > Date.now()) return responder(res, 429, { erro: `Senha errada demais. Espere ${Math.ceil((estado.travadoAte - Date.now()) / 60_000)} min ou entre com o PIN.` });
+              if (!igual(hashSenha(senha, estado.senha.sal), estado.senha.hash)) {
+                estado.senhaErros += 1;
+                if (estado.senhaErros >= MAX_ERROS) {
+                  estado.senhaErros = 0;
+                  estado.travadoAte = Date.now() + TRAVA_SENHA_MS;
+                  return responder(res, 429, { erro: 'Senha errada demais. Travei por 15 min (pode entrar com o PIN do computador).' });
+                }
+                return responder(res, 401, { erro: `Senha errada. Restam ${MAX_ERROS - estado.senhaErros} tentativas.` });
+              }
+              estado.senhaErros = 0;
+              await novaSessao(res);
+              return responder(res, 200, { ok: true });
+            }
+            const p = estado.pin;
             if (!p || p.ate < Date.now() || p.erros >= MAX_ERROS) return responder(res, 403, { erro: 'Esse PIN não vale mais. Gere outro no computador.' });
             if (typeof pin !== 'string' || !/^\d{6}$/.test(pin) || !igual(pin, p.codigo)) {
               p.erros += 1;
@@ -314,9 +442,7 @@ export function acessoRemoto(env: Record<string, string>, raiz: string): Plugin 
               return responder(res, 401, { erro: resta > 0 ? `PIN errado. Restam ${resta} tentativas.` : 'PIN errado demais. Gere outro no computador.' });
             }
             estado.pin = undefined; // serve uma vez só
-            const token = crypto.randomBytes(32).toString('hex');
-            estado.sessoes.set(token, Date.now() + SESSAO_VALE_MS);
-            res.setHeader('Set-Cookie', `${COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSAO_VALE_MS / 1000}`);
+            await novaSessao(res);
             return responder(res, 200, { ok: true });
           } catch {
             return responder(res, 400, { erro: 'Pedido inválido.' });
@@ -329,9 +455,9 @@ export function acessoRemoto(env: Record<string, string>, raiz: string): Plugin 
           res.statusCode = 401;
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
           res.setHeader('Cache-Control', 'no-store');
-          return res.end(PAGINA_PIN);
+          return res.end(paginaEntrar(!!estado.senha));
         }
-        return responder(res, 401, { erro: 'Precisa do PIN.' });
+        return responder(res, 401, { erro: 'Precisa entrar (senha ou PIN).' });
       });
     },
   };
