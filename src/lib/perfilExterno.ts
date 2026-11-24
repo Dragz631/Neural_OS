@@ -1,8 +1,8 @@
 // Perfil de aprendizagem que o aluno trouxe de fora (Hugo, 08/11/2026: "o que o ChatGPT sabe
 // de como eu aprendo"). Fica em `perfil-aprendizagem.local.md` na pasta do app (fora do git);
-// o app lê ao abrir e o professor recebe em todo pedido, como hipótese: o que ele OBSERVA vence.
+// o app lê ao abrir e o professor recebe em todo pedido. Hipótese, menos o que o aluno CONFIRMOU (24/11/2026).
 
-const MAX = 3500;
+const MAX = 6500;
 let texto = '';
 
 /** Lê o arquivo (sem servidor ou sem arquivo: fica vazio). Nunca lança. */
@@ -20,7 +20,7 @@ export const temPerfilExterno = () => !!texto;
 
 export function perfilExternoParaIA(): string {
   if (!texto) return '';
-  return `PERFIL DE APRENDIZAGEM QUE O ALUNO TROUXE (escrito por outra IA que conversa com ele; é sobre ele, NÃO é matéria). Use pra ajustar o JEITO de ensinar. São hipóteses: o que você observar nas aulas, provas e memórias vence; nunca entregue resposta pronta por causa dele.
+  return `PERFIL DE APRENDIZAGEM QUE O ALUNO TROUXE (escrito por outra IA que conversa com ele; é sobre ele, NÃO é matéria). Use pra ajustar o JEITO de ensinar. O que estiver marcado "CONFIRMADO PELO PRÓPRIO ALUNO" é fato dito por ele: vale sempre. O resto são hipóteses: o que você observar nas aulas, provas e memórias vence. Nunca entregue resposta pronta por causa dele.
 """
 ${texto}
 """`;
