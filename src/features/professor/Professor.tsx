@@ -1,5 +1,5 @@
 import { Orbe } from '../../components/Orbe';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { FileDown, PenLine, Shapes, Sparkles, Trash2 } from 'lucide-react';
 import { formatShort } from '../../domain/dates';
 import { isDue } from '../../domain/srs';
@@ -36,6 +36,31 @@ import { tirarDaAula } from '../../store/aulaJunto';
 import { treinar } from '../../store/musculos';
 import { apagarMateria, resumoDaMateria } from '../../store/apagarMateria';
 import { Select } from '../../components/ui';
+import { Divisor } from '../../components/Divisor';
+import { LIMITES, useDivisao } from '../../store/divisao';
+
+type AbaQuadro = 'prof' | 'livre' | 'lado';
+
+/** A aba do quadro (professor / meu / lado a lado), guardada neste aparelho. */
+function useAbaQuadro(): [AbaQuadro, (id: AbaQuadro) => void] {
+  const [aba, setAba] = useState<AbaQuadro>(() => {
+    try {
+      const v = localStorage.getItem('neural-os-aparelho.quadro');
+      return v === 'livre' || v === 'lado' ? v : 'prof';
+    } catch {
+      return 'prof';
+    }
+  });
+  const escolher = (id: AbaQuadro) => {
+    setAba(id);
+    try {
+      localStorage.setItem('neural-os-aparelho.quadro', id);
+    } catch {
+      // sem armazenamento: só nesta visita
+    }
+  };
+  return [aba, escolher];
+}
 
 /** Junta tudo que a IA precisa saber sobre você neste tópico. */
 function useTopicContext(topic?: Topic): TopicContext | undefined {
@@ -68,6 +93,13 @@ export default function Professor() {
   const [releu, setReleu] = useState<Id | undefined>();
   const [visao, setVisao] = useState<'aula' | 'roadmap'>('aula');
   const ctxChat = useTopicContext(topic);
+  const celular = useCelular();
+  const [aba, escolherAba] = useAbaQuadro();
+  // "Lado a lado" já divide o quadro em dois: aí as anotações descem pra baixo dele.
+  const ladoAlado = aba === 'lado' && !celular;
+  const notasLargura = useDivisao((s) => s.notasLargura);
+  const mudarDivisao = useDivisao((s) => s.mudar);
+  const notasAntes = useRef(notasLargura);
   const emProva = useRascunhos((s) => !!topic && s.provaAberta === topic.id);
   const [materiaRM, setMateriaRM] = useState<Id | undefined>();
   // Matéria em foco: a escolhida no roadmap, senão a do tópico aberto, senão a primeira.
@@ -187,7 +219,14 @@ Não dá pra desfazer (faça um backup em Configurações se tiver dúvida).`;
         </>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+          {/* Tela dividida: quadro | divisor | anotações. Decide pelo espaço que SOBRA (container),
+              não pela tela: com o chat aberto ao lado, as anotações descem antes de espremer o quadro. */}
+          <div className="@container">
+          <div
+            className={cn('flex flex-col gap-4', !ladoAlado && '@5xl:flex-row @5xl:items-start @5xl:gap-1')}
+            style={{ '--notas': `${notasLargura}px` } as CSSProperties}
+          >
+            <div className="min-w-0 flex-1">
             {revisaoPrimeiro ? (
               <section className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded border-4 border-warn/50 bg-panel-2 p-6 text-center">
                 <p className="fonte-titulo text-[10px] uppercase tracking-[0.3em] text-warn">Revisão vencida</p>
@@ -209,9 +248,24 @@ Não dá pra desfazer (faça um backup em Configurações se tiver dúvida).`;
                 </div>
               </section>
             ) : (
-              <Blackboard key={topic.id} topic={topic} />
+              <Blackboard key={topic.id} topic={topic} aba={aba} escolherAba={escolherAba} />
             )}
-            <div className="space-y-4">
+            </div>
+            {!ladoAlado && (
+              <Divisor
+                rotulo="Largura das anotações"
+                valor={notasLargura}
+                min={LIMITES.notas[0]}
+                max={LIMITES.notas[1]}
+                className="sticky top-[calc(var(--altura-nav)+1rem)] hidden h-[60vh] @5xl:flex"
+                aoComecar={() => (notasAntes.current = notasLargura)}
+                // As anotações estão à direita: arrastar pra esquerda deixa elas mais largas.
+                aoMover={(dx) => mudarDivisao({ notasLargura: notasAntes.current - dx })}
+                aoTeclar={(passo) => mudarDivisao({ notasLargura: notasLargura - passo })}
+                aoResetar={() => mudarDivisao({ notasLargura: 380 })}
+              />
+            )}
+            <div className={cn('space-y-4', !ladoAlado && '@5xl:w-[var(--notas)] @5xl:shrink-0')}>
               {!revisaoPrimeiro && <NotesPanel topic={topic} />}
               {/* O último passo: fechar a aula com uma revisão curta. Fica recolhido até a pessoa chamar. */}
               <div id="revisao-relampago" className={cn('rounded border bg-panel', revisaoPrimeiro ? 'border-warn' : 'border-line')}>
@@ -241,6 +295,7 @@ Não dá pra desfazer (faça um backup em Configurações se tiver dúvida).`;
                 </div>
               </div>
             </div>
+          </div>
           </div>
           <div data-tour="prova">
             <ProvaPanel key={`prova-${topic.id}`} topic={topic} ctx={ctxChat} />
@@ -275,7 +330,7 @@ async function desenharNaAula(ctx: TopicContext, topicId: Id, signal: AbortSigna
   return true;
 }
 
-function Blackboard({ topic }: { topic: Topic }) {
+function Blackboard({ topic, aba, escolherAba }: { topic: Topic; aba: AbaQuadro; escolherAba: (id: AbaQuadro) => void }) {
   const ctx = useTopicContext(topic);
   const aiOn = useIALigada();
   // A aula roda como tarefa: trocar de aba não cancela, o resultado é gravado quando chega.
@@ -287,23 +342,13 @@ function Blackboard({ topic }: { topic: Topic }) {
 
   // A escolha do quadro fica guardada neste aparelho (no celular, "lado a lado" não cabe: vira o do professor).
   const celular = useCelular();
-  const [aba, setAba] = useState<'prof' | 'livre' | 'lado'>(() => {
-    try {
-      const v = localStorage.getItem('neural-os-aparelho.quadro');
-      return v === 'livre' || v === 'lado' ? v : 'prof';
-    } catch {
-      return 'prof';
-    }
-  });
-  const escolherAba = (id: 'prof' | 'livre' | 'lado') => {
-    setAba(id);
-    try {
-      localStorage.setItem('neural-os-aparelho.quadro', id);
-    } catch {
-      // sem armazenamento: só nesta visita
-    }
-  };
   const abaVisivel = celular && aba === 'lado' ? 'prof' : aba;
+  // Lado a lado com divisor: quanto do espaço fica com o quadro do professor.
+  const proporcao = useDivisao((s) => s.ladoProporcao);
+  const mudarDivisao = useDivisao((s) => s.mudar);
+  const ladoRef = useRef<HTMLDivElement>(null);
+  const proporcaoAntes = useRef(proporcao);
+  const larguraLado = () => ladoRef.current?.getBoundingClientRect().width || 1;
   const emAndamento = !!lesson && !lesson.concluidaEm && (Object.values(lesson.progresso ?? {}).some(Boolean) || !!lesson.minis?.some((m) => m.ok));
   const [pedindo, setPedindo] = useState(false);
   const [pedido, setPedido] = useState('');
@@ -345,7 +390,7 @@ function Blackboard({ topic }: { topic: Topic }) {
   };
 
   return (
-    <section data-tour="quadro" className={cn('min-w-0 rounded border-4 border-line bg-panel-2 p-3 shadow-[inset_0_0_60px_rgba(0,0,0,0.6)] md:p-5', abaVisivel === 'lado' && 'lg:col-span-2')}>
+    <section data-tour="quadro" className="@container min-w-0 rounded border-4 border-line bg-panel-2 p-3 shadow-[inset_0_0_60px_rgba(0,0,0,0.6)] md:p-5">
       <header className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
         <div className="flex items-center gap-3">
           <Orbe estado={loading ? 'thinking' : 'idle'} tamanho={64} />
@@ -481,9 +526,25 @@ function Blackboard({ topic }: { topic: Topic }) {
       {/* Só o quadro visível monta (Excalidraw escondido abre em branco). O desenho de cada um fica salvo.
           "Lado a lado" (Hugo, 14/11): a aula e o quadro dele juntos, pra escrever do jeito dele enquanto vê. */}
       {abaVisivel === 'lado' ? (
-        <div className="grid gap-2 md:grid-cols-2">
-          <QuadroProfessor topic={topic} lesson={lesson} />
-          <QuadroLivre topic={topic} />
+        // Divisor no meio: arrasta pra dar mais espaço pra aula ou pro seu quadro. Estreito demais, um embaixo do outro.
+        <div ref={ladoRef} className="flex flex-col gap-2 @2xl:flex-row @2xl:gap-0" style={{ '--lado': `${proporcao * 100}%` } as CSSProperties}>
+          <div className="min-w-0 @2xl:w-[calc(var(--lado)-6px)] @2xl:shrink-0">
+            <QuadroProfessor topic={topic} lesson={lesson} />
+          </div>
+          <Divisor
+            rotulo="Divisão entre o quadro do professor e o seu"
+            valor={proporcao * 100}
+            min={LIMITES.lado[0] * 100}
+            max={LIMITES.lado[1] * 100}
+            className="hidden self-stretch @2xl:flex"
+            aoComecar={() => (proporcaoAntes.current = proporcao)}
+            aoMover={(dx) => mudarDivisao({ ladoProporcao: proporcaoAntes.current + dx / larguraLado() })}
+            aoTeclar={(passo) => mudarDivisao({ ladoProporcao: proporcao + passo / larguraLado() })}
+            aoResetar={() => mudarDivisao({ ladoProporcao: 0.5 })}
+          />
+          <div className="min-w-0 flex-1">
+            <QuadroLivre topic={topic} />
+          </div>
         </div>
       ) : abaVisivel === 'prof' ? (
         <QuadroProfessor topic={topic} lesson={lesson} />
