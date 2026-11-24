@@ -26,7 +26,7 @@ export function QuadroProfessor({ topic, lesson }: { topic: Topic; lesson?: Less
     if (!doChat) return daAula;
     const quandoChat = Number(doChat.chave.split(':')[1]) || 0;
     if (daAula && lesson && new Date(lesson.generatedAt).getTime() > quandoChat) return daAula;
-    return { chave: doChat.chave, criar: () => cenaParaElementos(doChat.titulo, doChat.cena) };
+    return { chave: doChat.chave, criar: () => cenaParaElementos(doChat.titulo, doChat.cena), substituir: doChat.substituir };
   }, [lesson, topic.title, doChat]);
 
   if (!quadro) return null;

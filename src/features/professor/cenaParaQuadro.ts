@@ -175,6 +175,9 @@ export function cenaParaEsqueletos(titulo: string, cenaOriginal: Cena): CenaDese
     }
   }
 
+  // Seta presa num TEXTO solto: o Excalidraw puxa o texto pra ponta da seta e embola o desenho
+  // (Hugo, 24/11/2026: mediana, um texto em cima do outro). Só prende em caixa, losango, estado...
+  const soltos = new Set(cena.elementos.filter((e) => e.tipo === 'texto').map((e) => e.id));
   for (const l of cena.ligacoes) {
     const a = posDe.get(l.de);
     const b = posDe.get(l.para);
@@ -193,8 +196,8 @@ export function cenaParaEsqueletos(titulo: string, cenaOriginal: Cena): CenaDese
       x: ini.x,
       y: ini.y,
       points: [[0, 0], [fim.x - ini.x, fim.y - ini.y]] as never,
-      start: { id: l.de },
-      end: { id: l.para },
+      ...(soltos.has(l.de) ? {} : { start: { id: l.de } }),
+      ...(soltos.has(l.para) ? {} : { end: { id: l.para } }),
       strokeColor: p.texto,
       strokeStyle: l.tracejada ? 'dashed' : 'solid',
       strokeWidth: 2,

@@ -46,6 +46,8 @@ const pedidoAntes = (msgs: MensagemChat[], i: number) => {
 /** Título do desenho no quadro: o nome do 1º bloco (ex.: "Dois dados: soma 7"), não a fala do chat. */
 const tituloDoDesenho = (m: MensagemChat) => (m.cena?.elementos.find((e) => e.tipo !== 'nota' && e.tipo !== 'texto')?.texto ?? m.cena?.elementos[0]?.texto ?? m.texto).slice(0, 60);
 
+/** Sem seleção: o mesmo array sempre (seletor do zustand não pode criar array novo). */
+const SEM_IDS: string[] = [];
 const L = 360;
 const A = 500;
 
@@ -59,6 +61,7 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
   const [texto, setTexto] = useState('');
   const quadroId = useBoards((s) => s.boards.find((b) => b.quadroDe === topic.id)?.id);
   const selecao = useSelecaoQuadro((s) => (s.boardId && s.boardId === quadroId ? s.texto : ''));
+  const selecaoIds = useSelecaoQuadro((s) => (s.boardId && s.boardId === quadroId ? s.ids : SEM_IDS));
   const [usarSelecao, setUsarSelecao] = useState(true);
   const fim = useRef<HTMLDivElement>(null);
   const caixa = useRef<HTMLElement>(null);
@@ -91,6 +94,7 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
     const p = pedido.trim();
     if (!p || loading || !ctx) return;
     const sobre = sobreFixo ?? (usarSelecao && selecao ? selecao : undefined);
+    const sobreIds = !sobreFixo && usarSelecao && selecao && selecaoIds.length ? [...selecaoIds] : undefined;
     const historico = msgs;
     const atual = useRascunhos.getState().escada[topic.id];
     // Pergunta livre: continua a escada (cada resposta dele é uma tentativa) ou começa uma se pediu a resposta.
@@ -98,7 +102,7 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
     if (tipo === 'desisti' && atual) esc = desistir(atual, travado);
     else if (tipo === 'pergunta') esc = atual ? subir(atual, p, travado) : pedeResposta(p) ? novaEscada(p) : undefined;
     useRascunhos.getState().guardarEscada(topic.id, esc);
-    const eu: MensagemChat = { de: 'aluno', texto: p, sobre, em: new Date().toISOString() };
+    const eu: MensagemChat = { de: 'aluno', texto: p, sobre, sobreIds, em: new Date().toISOString() };
     useRascunhos.getState().falarNoChat(topic.id, eu);
     useAprendiz.getState().registrarAjuste(tipo);
     // Discordar = julgamento; responder na escada com o que acha (tentativa) = raciocínio.
@@ -110,7 +114,8 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
       // é sobre entender o conceito: não mistura com a conta que estava na escada.
       const naEscada = tipo === 'pergunta' || tipo === 'desisti' ? esc : undefined;
       const r = await perguntarAoProfessor({ ctx, aula: topic.lesson, sobre, historico: naEscada ? historico : historico.slice(-2), pergunta: p, escada: naEscada }, signal);
-      useRascunhos.getState().falarNoChat(topic.id, { de: 'prof', texto: r.texto, cena: r.cena, em: new Date().toISOString() });
+      // Com desenho novo e a pergunta era sobre uma parte do quadro: dá pra TROCAR aquela parte por este.
+      useRascunhos.getState().falarNoChat(topic.id, { de: 'prof', texto: r.texto, cena: r.cena, sobreIds: r.cena ? sobreIds : undefined, em: new Date().toISOString() });
       // Entregou a resposta explicada (degrau 5): a escada acaba, e o próximo é o exercício parecido dele.
       if (esc?.degrau === 5) useRascunhos.getState().guardarEscada(topic.id, undefined);
     });
@@ -258,13 +263,25 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
             {m.sobre && <p className="mb-1 line-clamp-2 border-l-2 border-accent/60 pl-1.5 text-[10px] text-muted">sobre: {m.sobre}</p>}
             <p className="whitespace-pre-wrap leading-snug">{m.texto}</p>
             {m.cena && (
-              <button
-                type="button"
-                onClick={() => useRascunhos.getState().porNoQuadro(topic.id, tituloDoDesenho(m), m.cena!)}
-                className="mt-1.5 flex items-center gap-1 rounded border border-accent/60 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-accent hover:bg-accent/10"
-              >
-                <Shapes size={12} /> Pôr no quadro ({m.cena.elementos.length} {m.cena.elementos.length === 1 ? 'desenho' : 'peças'})
-              </button>
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {m.de === 'prof' && !!m.sobreIds?.length && (
+                  <button
+                    type="button"
+                    onClick={() => useRascunhos.getState().porNoQuadro(topic.id, tituloDoDesenho(m), m.cena!, m.sobreIds)}
+                    className="flex items-center gap-1 rounded border border-accent bg-accent/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-accent hover:bg-accent/20"
+                    title="Apaga a parte que você tinha selecionado e põe este desenho no lugar (Ctrl+Z no quadro desfaz)"
+                  >
+                    <Shapes size={12} /> Trocar o desenho de antes
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => useRascunhos.getState().porNoQuadro(topic.id, tituloDoDesenho(m), m.cena!)}
+                  className="flex items-center gap-1 rounded border border-accent/60 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-accent hover:bg-accent/10"
+                >
+                  <Shapes size={12} /> {m.sobreIds?.length ? 'Pôr ao lado' : 'Pôr no quadro'} ({m.cena.elementos.length} {m.cena.elementos.length === 1 ? 'desenho' : 'peças'})
+                </button>
+              </div>
             )}
             {m.de === 'prof' && (
               <div className="mt-1.5 flex flex-wrap gap-1">

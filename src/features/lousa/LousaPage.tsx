@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Excalidraw, MainMenu, TTDDialog, TTDDialogTrigger } from '@excalidraw/excalidraw';
+import { CaptureUpdateAction, Excalidraw, MainMenu, TTDDialog, TTDDialogTrigger } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import type { ExcalidrawElement } from '@excalidraw/excalidraw/element/types';
 import type { AppState, BinaryFiles, ExcalidrawImperativeAPI } from '@excalidraw/excalidraw/types';
@@ -244,6 +244,8 @@ function assinaturaVista(a: Partial<AppState> | undefined): string {
 export interface DesenhoNovo {
   chave: string;
   criar: () => readonly ExcalidrawElement[];
+  /** Ids do desenho velho que este substitui: some o velho e o novo entra no lugar dele. */
+  substituir?: string[];
 }
 
 export function Board({ boardId, name, topicId, desenho }: { boardId: string; name: string; topicId?: string; desenho?: DesenhoNovo }) {
@@ -314,10 +316,26 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
       if (!vivo || !quadro || quadro.desenhados?.includes(desenho.chave)) return;
       useBoards.getState().marcarDesenhado(boardId, desenho.chave); // marca antes: o React em dev roda 2x
       const atuais = api.getSceneElements();
-      const direita = atuais.reduce((max, el) => Math.max(max, el.x + el.width), -Infinity);
-      const dx = Number.isFinite(direita) ? direita + 200 : 0;
-      const novos = desenho.criar().map((el) => ({ ...el, x: el.x + dx }));
-      api.updateScene({ elements: [...atuais, ...novos] });
+      // "Refaz esse desenho": o velho sai (Ctrl+Z traz de volta) e o novo entra no lugar dele.
+      const trocar = new Set(desenho.substituir ?? []);
+      const velhos = trocar.size ? atuais.filter((el) => trocar.has(el.id) || ('containerId' in el && el.containerId && trocar.has(el.containerId))) : [];
+      const criados = desenho.criar();
+      let novos: ExcalidrawElement[];
+      let base: readonly ExcalidrawElement[] = atuais;
+      if (velhos.length) {
+        const ids = new Set(velhos.map((el) => el.id));
+        base = atuais.map((el) => (ids.has(el.id) ? { ...el, isDeleted: true } : el));
+        const ox = Math.min(...velhos.map((el) => el.x));
+        const oy = Math.min(...velhos.map((el) => el.y));
+        const nx = Math.min(...criados.map((el) => el.x));
+        const ny = Math.min(...criados.map((el) => el.y));
+        novos = criados.map((el) => ({ ...el, x: el.x - nx + ox, y: el.y - ny + oy }));
+      } else {
+        const direita = atuais.reduce((max, el) => Math.max(max, el.x + el.width), -Infinity);
+        const dx = Number.isFinite(direita) ? direita + 200 : 0;
+        novos = criados.map((el) => ({ ...el, x: el.x + dx }));
+      }
+      api.updateScene({ elements: [...base, ...novos], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
       requestAnimationFrame(() => api.setViewport({ target: novos, fit: 'scale-down', offsets: { ui: true } }));
     });
     return () => {
@@ -362,7 +380,7 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
       } else {
         const marcados = new Set(ids);
         const els = elements.filter((e) => !e.isDeleted && (marcados.has(e.id) || (e.type === 'text' && 'containerId' in e && e.containerId && marcados.has(e.containerId))));
-        sel.definir(boardId, describeScene(els).text);
+        sel.definir(boardId, describeScene(els).text, els.map((e) => e.id));
       }
     }
     // Nada mudou de verdade (só re-render): não grava nada.

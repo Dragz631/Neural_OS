@@ -30,6 +30,8 @@ export interface MensagemChat {
   cena?: Cena;
   /** Parte do quadro de que a pergunta falava. */
   sobre?: string;
+  /** Os elementos dessa parte (aluno) / o desenho que esta resposta pode trocar (professor). */
+  sobreIds?: string[];
   em: string;
 }
 
@@ -64,11 +66,11 @@ interface RascunhosState {
   /** Onde a janelinha do chat está (e se está presa na lateral). */
   chatJanela: JanelaChat;
   /** Desenho que a pessoa mandou pôr no quadro do professor (vai ao lado, uma vez). */
-  paraQuadro: Record<Id, { chave: string; titulo: string; cena: Cena }>;
+  paraQuadro: Record<Id, { chave: string; titulo: string; cena: Cena; substituir?: string[] }>;
   falarNoChat: (topicId: Id, m: MensagemChat) => void;
   limparChat: (topicId: Id) => void;
   moverChat: (j: Partial<JanelaChat>) => void;
-  porNoQuadro: (topicId: Id, titulo: string, cena: Cena) => void;
+  porNoQuadro: (topicId: Id, titulo: string, cena: Cena, substituir?: string[]) => void;
   /** Termômetro da aula: em cada parte do desenho, 🙂 (entendi) ou 😕 (não entrou). Zera quando a aula muda. */
   termometro: Record<Id, { aula: string; marcas: Record<string, Marca> }>;
   marcarParte: (topicId: Id, aula: string, parte: string, marca: Marca | undefined) => void;
@@ -104,7 +106,7 @@ export const useRascunhos = create<RascunhosState>()(
           return { chat };
         }),
       moverChat: (j) => set((s) => ({ chatJanela: { ...s.chatJanela, ...j } })),
-      porNoQuadro: (topicId, titulo, cena) => set((s) => ({ paraQuadro: { ...s.paraQuadro, [topicId]: { chave: `chat:${Date.now()}`, titulo, cena } } })),
+      porNoQuadro: (topicId, titulo, cena, substituir) => set((s) => ({ paraQuadro: { ...s.paraQuadro, [topicId]: { chave: `chat:${Date.now()}`, titulo, cena, substituir } } })),
       termometro: {},
       marcarParte: (topicId, aula, parte, marca) =>
         set((s) => {
