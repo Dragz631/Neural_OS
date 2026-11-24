@@ -1,5 +1,7 @@
 import type { PerguntaRevisao, Diagnostico, Nivel, TipoErro } from '../../domain/revisao';
+import type { Motor } from '../../domain/conexoes';
 import { aprendizParaIA } from '../../store/aprendiz';
+import { useConexoes } from '../../store/conexoes';
 import { asString, asStrings, chatJSON } from './client';
 import { PROFESSOR } from './persona';
 
@@ -17,9 +19,49 @@ export interface PedidoPerguntas {
   cansado: boolean;
   /** "Slide 12" onde a aula de hoje começou (se a pessoa disse). */
   aPartirDe?: string;
+  /** Perguntas que ele JÁ respondeu deste tópico (minidesafios, revisões antes): não repetir. */
+  jaFeitas?: string[];
 }
 
+/** Palavras que contam (sem acento, 3+ letras): pra ver se uma pergunta é a outra com números trocados. */
+const palavras = (t: string) =>
+  new Set(
+    t
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .split(/[^a-z]+/)
+      .filter((w) => w.length >= 3),
+  );
+
+/** Mesma pergunta com outra roupa: quase todas as palavras da menor estão na outra. */
+export function repete(a: string, b: string): boolean {
+  const pa = palavras(a);
+  const pb = palavras(b);
+  const [menor, maior] = pa.size <= pb.size ? [pa, pb] : [pb, pa];
+  if (menor.size < 3) return false;
+  let comum = 0;
+  for (const w of menor) if (maior.has(w)) comum += 1;
+  return comum / menor.size >= 0.7;
+}
+
+/**
+ * Revisão sem repetir (Hugo, 24/11/2026: "por que são as mesmas perguntas?"). O motor leve
+ * devolvia os minidesafios com outros números mesmo com a ordem de não repetir; então o app
+ * confere, pede de novo (no difícil, se houver) dizendo quais repetiram, e tira o que ainda repete.
+ */
 export async function gerarPerguntas(p: PedidoPerguntas, signal?: AbortSignal): Promise<PerguntaRevisao[]> {
+  const ja = p.jaFeitas ?? [];
+  const repetidas = (lista: PerguntaRevisao[]) => lista.filter((q) => ja.some((f) => repete(q.pergunta, f)));
+  const primeira = await pedirPerguntas(p, signal);
+  if (!ja.length || !repetidas(primeira).length) return primeira;
+  const motor = useConexoes.getState().motores.dificil ? 'dificil' : 'professor';
+  const segunda = await pedirPerguntas(p, signal, motor, repetidas(primeira).map((q) => q.pergunta)).catch(() => primeira);
+  const novas = segunda.filter((q) => !ja.some((f) => repete(q.pergunta, f)));
+  return novas.length ? novas.map((q, i) => ({ ...q, id: `ia-${i}` })) : segunda;
+}
+
+async function pedirPerguntas(p: PedidoPerguntas, signal?: AbortSignal, motor: Motor = 'professor', repetiu: string[] = []): Promise<PerguntaRevisao[]> {
   return chatJSON(
     [
       sys('Você conduz uma revisão guiada: a pessoa precisa LEMBRAR e explicar, não reconhecer opção.'),
@@ -30,10 +72,10 @@ ${p.aPartirDe ? `A aula de hoje começou em: ${p.aPartirDe}. Pergunte só do que
 """
 ${p.material.slice(0, 6000)}
 """
-Crie ${p.quantas} perguntas, da mais simples à mais difícil, cada uma sobre uma ideia diferente.
+${p.jaFeitas?.length ? `Ele JÁ respondeu estas perguntas deste tópico (minidesafios da aula e revisões anteriores):\n${p.jaFeitas.map((q) => `- ${q}`).join('\n')}\nNÃO repita nem reformule nenhuma delas (mesma ideia com outras palavras também é repetir). Lembrar de novo a mesma ideia vale, mas por OUTRO ângulo: um caso novo, números novos, aplicar numa situação diferente, achar o erro num exemplo, ou ligar com outra ideia do material.\n` : ''}Crie ${p.quantas} perguntas, da mais simples à mais difícil, cada uma sobre uma ideia diferente.
 ${p.cansado ? 'A pessoa está CANSADA: perguntas curtas, leves, quase um joguinho ("o que acontece se…?", "qual a diferença entre A e B?"), sem exigir texto longo.' : 'Misture: explicar com as próprias palavras, prever o que acontece, comparar duas ideias.'}
 Em "origem" diga de onde saiu (ex.: "Slide 12" ou o nome do arquivo) quando o material trouxer isso, senão deixe "".
-Formato JSON: {"perguntas": [{"pergunta": "...", "referencia": "resposta certa em 1-2 frases", "origem": "..."}]}`,
+${repetiu.length ? `ATENÇÃO: da outra vez você mandou estas, que REPETEM o que ele já fez (só trocou números/palavras):\n${repetiu.map((q) => `- ${q}`).join('\n')}\nFaça perguntas de outro TIPO, não a mesma estrutura.\n` : ''}Formato JSON: {"perguntas": [{"pergunta": "...", "referencia": "resposta certa em 1-2 frases", "origem": "..."}]}`,
       },
     ],
     (raw) => {
@@ -45,6 +87,7 @@ Formato JSON: {"perguntas": [{"pergunta": "...", "referencia": "resposta certa e
       });
     },
     signal,
+    motor,
   );
 }
 

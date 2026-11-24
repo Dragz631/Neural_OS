@@ -60,6 +60,9 @@ interface RascunhosState {
   ultimoTopico?: Id;
   feynman: Record<Id, string>;
   revisao: Record<Id, RevisaoSalva>;
+  /** Perguntas que as revisões já fizeram, por tópico (as últimas 15): a próxima não repete. */
+  perguntadas: Record<Id, string[]>;
+  anotarPerguntas: (id: Id, perguntas: string[]) => void;
   /** Molda-horário: dias abertos (data → aberto). Sem registro, só hoje abre. */
   diasAbertos: Record<string, boolean>;
   abrirDias: (datas: string[], aberto: boolean) => void;
@@ -98,6 +101,8 @@ export const useRascunhos = create<RascunhosState>()(
     (set) => ({
       feynman: {},
       revisao: {},
+      perguntadas: {},
+      anotarPerguntas: (id, perguntas) => set((s) => ({ perguntadas: { ...s.perguntadas, [id]: [...(s.perguntadas?.[id] ?? []), ...perguntas].slice(-15) } })),
       diasAbertos: {},
       chat: {},
       chatJanela: { aberto: false, preso: false, x: -1, y: -1 },

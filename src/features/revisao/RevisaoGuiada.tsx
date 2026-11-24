@@ -80,7 +80,11 @@ export function RevisaoGuiada({ topic, compacto = false }: { topic: Topic; compa
     const n = quantasPerguntas(tamanho, cansado, perfil);
     let perguntas: PerguntaRevisao[] | undefined;
     if (aiOn) {
-      perguntas = await run((signal) => gerarPerguntas({ topico: topic.title, materia: subject?.name ?? '', material: material(), quantas: n, cansado, aPartirDe: slide.trim() || undefined }, signal));
+      // Hugo, 24/11/2026: "por que são as mesmas perguntas?" A revisão saía da mesma aula dos
+      // minidesafios e repetia as ideias. Agora o professor sabe o que já foi perguntado.
+      const jaFeitas = [...(topic.lesson?.minis?.map((m) => m.pergunta) ?? []), ...(useRascunhos.getState().perguntadas?.[topic.id] ?? [])];
+      perguntas = await run((signal) => gerarPerguntas({ topico: topic.title, materia: subject?.name ?? '', material: material(), quantas: n, cansado, aPartirDe: slide.trim() || undefined, jaFeitas }, signal));
+      if (perguntas?.length) useRascunhos.getState().anotarPerguntas(topic.id, perguntas.map((q) => q.pergunta));
     }
     perguntas ??= perguntasSemIA(topic, n);
     if (perguntas.length === 0) {
