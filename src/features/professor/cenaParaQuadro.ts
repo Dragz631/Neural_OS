@@ -91,7 +91,11 @@ export interface CenaDesenhada {
 
 export function cenaParaEsqueletos(titulo: string, cenaOriginal: Cena): CenaDesenhada {
   // Desenho antigo com "2/4" solto também ganha a fala (a regra veio depois dele).
-  const cena = falarNumeros(cenaOriginal);
+  // Texto solto com seta: vira CAIXA. Seta presa em texto o Excalidraw arrasta o texto pra ponta
+  // (embola); seta solta fica sem ligar em nada. Caixa prende a seta na borda e quebra o texto
+  // (Hugo, 24/11/2026: mediana, duas vezes). Vale também pros desenhos já guardados.
+  const comSeta = new Set(cenaOriginal.ligacoes.flatMap((l) => [l.de, l.para]));
+  const cena = falarNumeros({ ...cenaOriginal, elementos: cenaOriginal.elementos.map((e) => (e.tipo === 'texto' && comSeta.has(e.id) ? { ...e, tipo: 'caixa' as const } : e)) });
   const p = paletaQuadro();
   const colocados = posicionar(cena);
   const medidas = new Map(colocados.map(({ el }) => [el.id, medir(el)]));
@@ -104,7 +108,9 @@ export function cenaParaEsqueletos(titulo: string, cenaOriginal: Cena): CenaDese
     larg.set(coluna, Math.max(larg.get(coluna) ?? 0, m.w));
     alt.set(linha, Math.max(alt.get(linha) ?? 0, m.h));
   }
-  const GAP_X = 130;
+  // Espaço entre colunas cabe o rótulo da seta mais longa (senão "total ÷ 5" fica espremido).
+  const maiorRotulo = Math.max(0, ...cena.ligacoes.map((l) => l.rotulo?.length ?? 0));
+  const GAP_X = Math.min(320, Math.max(130, maiorRotulo * 9 + 70));
   const GAP_Y = 110;
   const colunas = [...larg.keys()].sort((a, b) => a - b);
   const linhas = [...alt.keys()].sort((a, b) => a - b);
@@ -175,9 +181,6 @@ export function cenaParaEsqueletos(titulo: string, cenaOriginal: Cena): CenaDese
     }
   }
 
-  // Seta presa num TEXTO solto: o Excalidraw puxa o texto pra ponta da seta e embola o desenho
-  // (Hugo, 24/11/2026: mediana, um texto em cima do outro). Só prende em caixa, losango, estado...
-  const soltos = new Set(cena.elementos.filter((e) => e.tipo === 'texto').map((e) => e.id));
   for (const l of cena.ligacoes) {
     const a = posDe.get(l.de);
     const b = posDe.get(l.para);
@@ -196,8 +199,8 @@ export function cenaParaEsqueletos(titulo: string, cenaOriginal: Cena): CenaDese
       x: ini.x,
       y: ini.y,
       points: [[0, 0], [fim.x - ini.x, fim.y - ini.y]] as never,
-      ...(soltos.has(l.de) ? {} : { start: { id: l.de } }),
-      ...(soltos.has(l.para) ? {} : { end: { id: l.para } }),
+      start: { id: l.de },
+      end: { id: l.para },
       strokeColor: p.texto,
       strokeStyle: l.tracejada ? 'dashed' : 'solid',
       strokeWidth: 2,

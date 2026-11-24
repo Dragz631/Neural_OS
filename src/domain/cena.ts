@@ -263,6 +263,7 @@ export function posicionar(cena: Cena): { el: ElementoCena; linha: number; colun
   const vertical = cena.estilo === 'fluxo' || cena.estilo === 'passos' || cena.estilo === 'camadas';
   const ocupadas = new Set<string>();
   const dados = cena.elementos.every((e) => e.linha !== undefined && e.coluna !== undefined);
+  if (!dados && cena.ligacoes.length) return porSetas(cena, vertical);
   return cena.elementos.map((el, i) => {
     let linha = vertical ? i : Math.floor(i / 3);
     let coluna = vertical ? 0 : i % 3;
@@ -274,5 +275,45 @@ export function posicionar(cena: Cena): { el: ElementoCena; linha: number; colun
     }
     ocupadas.add(`${linha}:${coluna}`);
     return { el, linha, coluna };
+  });
+}
+
+/**
+ * Sem linha/coluna mas com setas: a posição segue as setas. Quem aponta fica num nível, pra onde
+ * aponta fica no seguinte; o que não tem seta vai pra uma faixa à parte. Assim nenhuma seta
+ * atravessa outro elemento (Hugo, 24/11/2026: "total ÷ 5" passava por cima de "1 pessoa").
+ */
+function porSetas(cena: Cena, vertical: boolean): { el: ElementoCena; linha: number; coluna: number }[] {
+  const ligados = new Set(cena.ligacoes.flatMap((l) => [l.de, l.para]));
+  const nivel = new Map<string, number>();
+  for (const el of cena.elementos) if (ligados.has(el.id)) nivel.set(el.id, 0);
+  // Nível = o caminho mais longo até ele (limite de voltas pra seta em círculo não travar).
+  for (let volta = 0; volta < cena.elementos.length; volta++) {
+    let mudou = false;
+    for (const l of cena.ligacoes) {
+      const n = (nivel.get(l.de) ?? 0) + 1;
+      if (n > (nivel.get(l.para) ?? 0) && n < cena.elementos.length) {
+        nivel.set(l.para, n);
+        mudou = true;
+      }
+    }
+    if (!mudou) break;
+  }
+  const naFila = new Map<number, number>();
+  const niveis = nivel.size ? Math.max(...nivel.values()) + 1 : 0;
+  const maiorFila = () => Math.max(0, ...naFila.values());
+  const colocados = cena.elementos.map((el) => {
+    const n = nivel.get(el.id);
+    if (n === undefined) return { el, n: undefined, i: 0 };
+    const i = naFila.get(n) ?? 0;
+    naFila.set(n, i + 1);
+    return { el, n, i };
+  });
+  // Os sem seta: uma faixa depois de tudo, um ao lado do outro.
+  const faixa = maiorFila();
+  let solto = 0;
+  return colocados.map(({ el, n, i }) => {
+    const [nv, pos] = n === undefined ? [solto++ % Math.max(niveis, 3), faixa + Math.floor((solto - 1) / Math.max(niveis, 3))] : [n, i];
+    return vertical ? { el, linha: nv, coluna: pos } : { el, linha: pos, coluna: nv };
   });
 }
