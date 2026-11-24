@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, BookPlus, LocateFixed, MessageCircle, NotebookPen, PanelRightClose, Send, Shapes, Trash2, X } from 'lucide-react';
+import { BookOpen, BookPlus, LocateFixed, MessageCircle, NotebookPen, PanelRight, PanelRightClose, PictureInPicture2, Send, Shapes, Trash2, X } from 'lucide-react';
 import { guardarNasAnotacoes, porNaAula } from '../../store/aulaJunto';
 import { treinar } from '../../store/musculos';
 import { desistir, NOME_DEGRAU, novaEscada, pedeResposta, podeLiberar, subir, TENTATIVAS_PRA_LIBERAR, type Escada } from '../../domain/ajuda';
@@ -64,7 +64,12 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
   const msgs = useRascunhos((s) => s.chat[topic.id]) ?? [];
   const larguraTela = useLarguraTela();
   const celular = larguraTela < 768;
-  const embaixo = !celular && larguraTela < 1024;
+  // Solto = janela que se arrasta por cima da aula (opção; o padrão é a coluna encaixada). No celular não.
+  const solto = useDivisao((s) => s.flutuante) && !celular;
+  const flutX = useDivisao((s) => s.flutX);
+  const flutY = useDivisao((s) => s.flutY);
+  const flutAltura = useDivisao((s) => s.flutAltura);
+  const embaixo = !celular && !solto && larguraTela < 1024;
   const aiOn = useIALigada();
   const { run, loading, error } = useAI();
   const [texto, setTexto] = useState('');
@@ -77,6 +82,23 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
   /** Texto selecionado na hora de apertar "Travei aqui" (o clique pode apagar a seleção). */
   const selecionadoAntes = useRef<{ texto: string; noChat: boolean } | null>(null);
   const larguraAntes = useRef(largura);
+  /** Arrastando a janela solta pelo cabeçalho: onde o ponteiro pegou e onde a janela estava. */
+  const arrasto = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
+  const [posArrasto, setPosArrasto] = useState<{ x: number; y: number } | null>(null);
+
+  // Janela solta: o tamanho que a pessoa puxou no canto fica guardado.
+  useEffect(() => {
+    const el = caixa.current;
+    if (!solto || !aberto || !el) return;
+    const obs = new ResizeObserver(() => {
+      const w = Math.round(el.offsetWidth);
+      const h = Math.round(el.offsetHeight);
+      const d = useDivisao.getState();
+      if (Math.abs(w - d.chatLargura) > 2 || Math.abs(h - d.flutAltura) > 2) d.mudar({ chatLargura: w, flutAltura: h });
+    });
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, [solto, aberto]);
 
   useEffect(() => {
     setUsarSelecao(true);
@@ -211,21 +233,61 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
   const maxTela = Math.max(minL, Math.min(maxL, Math.round(larguraTela * 0.4)));
   const larguraVisivel = Math.min(largura, maxTela);
 
+  // Onde a janela solta fica: a posição guardada (ou canto de baixo à direita), sempre dentro da tela.
+  const larguraSolta = Math.min(largura, larguraTela - 16);
+  const alturaSolta = Math.min(flutAltura, window.innerHeight - 72);
+  const prenderX = (x: number) => Math.max(8, Math.min(larguraTela - larguraSolta - 8, x));
+  const prenderY = (y: number) => Math.max(56, Math.min(window.innerHeight - 60, y));
+  const xSolto = posArrasto?.x ?? prenderX(flutX < 0 ? larguraTela - larguraSolta - 16 : flutX);
+  const ySolto = posArrasto?.y ?? prenderY(flutY < 0 ? window.innerHeight - alturaSolta - 16 : flutY);
+  const pegar = (e: React.PointerEvent) => {
+    if (!solto || (e.target as HTMLElement).closest('button')) return;
+    arrasto.current = { px: e.clientX, py: e.clientY, x: xSolto, y: ySolto };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const arrastar = (e: React.PointerEvent) => {
+    const a = arrasto.current;
+    if (a) setPosArrasto({ x: prenderX(a.x + e.clientX - a.px), y: prenderY(a.y + e.clientY - a.py) });
+  };
+  const soltar = () => {
+    if (!arrasto.current) return;
+    arrasto.current = null;
+    if (posArrasto) mudar({ flutX: posArrasto.x, flutY: posArrasto.y });
+    setPosArrasto(null);
+  };
+
   const caixaChat = (
     <aside
       ref={caixa}
       className={cn(
         'flex flex-col bg-panel',
-        celular
+        solto
+          ? 'fixed z-40 resize overflow-hidden rounded-lg border border-accent/60 shadow-2xl'
+          : celular
           ? 'folha-sobe fixed inset-x-0 bottom-0 z-50 rounded-t-xl border-t border-accent/50 shadow-2xl'
           : embaixo
             ? 'folha-sobe fixed inset-x-0 bottom-0 z-30 h-[var(--chat-embaixo)] border-t-2 border-accent/50'
             : 'coluna-encaixada z-30 shrink-0 border-l border-accent/40',
       )}
-      style={celular ? { top: 'calc(var(--topo-seguro) + 0.75rem)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' } : embaixo ? undefined : { width: larguraVisivel }}
+      style={
+        solto
+          ? { left: xSolto, top: ySolto, width: larguraSolta, height: alturaSolta, minWidth: LIMITES.chat[0], minHeight: LIMITES.altura[0] }
+          : celular
+            ? { top: 'calc(var(--topo-seguro) + 0.75rem)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }
+            : embaixo
+              ? undefined
+              : { width: larguraVisivel }
+      }
       aria-label="Chat com o professor"
     >
-      <header className="flex items-center gap-2 border-b border-line px-3 py-2">
+      <header
+        className={cn('flex items-center gap-2 border-b border-line px-3 py-2', solto && 'cursor-move touch-none select-none')}
+        onPointerDown={pegar}
+        onPointerMove={arrastar}
+        onPointerUp={soltar}
+        onPointerCancel={soltar}
+        title={solto ? 'Arraste por aqui pra mudar o chat de lugar' : undefined}
+      >
         <Orbe estado={loading ? 'thinking' : 'idle'} tamanho={28} />
         <div className="min-w-0 flex-1">
           <p className="fonte-titulo truncate text-[10px] uppercase tracking-[0.2em] text-accent">Prof. A.Ilson</p>
@@ -234,6 +296,17 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
         {msgs.length > 0 && (
           <button type="button" onClick={() => confirm('Apagar a conversa deste tópico?') && useRascunhos.getState().limparChat(topic.id)} className="toque-icone rounded text-muted hover:text-danger" title="Apagar a conversa">
             <Trash2 size={14} />
+          </button>
+        )}
+        {!celular && (
+          <button
+            type="button"
+            onClick={() => mudar({ flutuante: !solto })}
+            className="toque-icone rounded text-muted hover:text-accent"
+            title={solto ? 'Encaixar o chat como coluna ao lado da aula' : 'Soltar o chat numa janela que você arrasta (fica por cima da aula)'}
+            aria-label={solto ? 'Encaixar o chat' : 'Soltar o chat'}
+          >
+            {solto ? <PanelRight size={15} /> : <PictureInPicture2 size={15} />}
           </button>
         )}
         {celular ? (
@@ -429,7 +502,7 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
     </aside>
   );
 
-  if (celular || embaixo) return caixaChat;
+  if (celular || embaixo || solto) return caixaChat;
   return (
     <NaColunaLateral>
       <Divisor

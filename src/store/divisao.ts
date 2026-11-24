@@ -15,15 +15,22 @@ export interface Divisao {
   notasLargura: number;
   /** "Lado a lado": quanto do espaço fica com o quadro do professor (0.25 a 0.75). */
   ladoProporcao: number;
+  /** Chat SOLTO (janela que se arrasta) em vez de coluna (Hugo, 24/11/2026: "traz o flutuante como opção"). */
+  flutuante: boolean;
+  /** Canto de cima-esquerda da janela solta (-1 = canto de baixo à direita). */
+  flutX: number;
+  flutY: number;
+  flutAltura: number;
 }
 
 export const LIMITES = {
   chat: [300, 620] as const,
   notas: [300, 560] as const,
   lado: [0.25, 0.75] as const,
+  altura: [280, 1400] as const,
 };
 
-const PADRAO: Divisao = { chatAberto: false, chatLargura: 380, notasLargura: 380, ladoProporcao: 0.5 };
+const PADRAO: Divisao = { chatAberto: false, chatLargura: 380, notasLargura: 380, ladoProporcao: 0.5, flutuante: false, flutX: -1, flutY: -1, flutAltura: 560 };
 
 const prender = (v: unknown, [min, max]: readonly [number, number], padrao: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : padrao);
 
@@ -35,6 +42,10 @@ function ler(): Divisao {
       chatLargura: prender(bruto.chatLargura, LIMITES.chat, PADRAO.chatLargura),
       notasLargura: prender(bruto.notasLargura, LIMITES.notas, PADRAO.notasLargura),
       ladoProporcao: prender(bruto.ladoProporcao, LIMITES.lado, PADRAO.ladoProporcao),
+      flutuante: typeof bruto.flutuante === 'boolean' ? bruto.flutuante : PADRAO.flutuante,
+      flutX: typeof bruto.flutX === 'number' && Number.isFinite(bruto.flutX) ? bruto.flutX : -1,
+      flutY: typeof bruto.flutY === 'number' && Number.isFinite(bruto.flutY) ? bruto.flutY : -1,
+      flutAltura: prender(bruto.flutAltura, LIMITES.altura, PADRAO.flutAltura),
     };
   } catch {
     return { ...PADRAO };
@@ -55,8 +66,8 @@ export const useDivisao = create<DivisaoState>()((set, get) => ({
       ...(d.ladoProporcao !== undefined && { ladoProporcao: prender(d.ladoProporcao, LIMITES.lado, PADRAO.ladoProporcao) }),
     });
     try {
-      const { chatAberto, chatLargura, notasLargura, ladoProporcao } = get();
-      localStorage.setItem(CHAVE, JSON.stringify({ chatAberto, chatLargura, notasLargura, ladoProporcao }));
+      const { chatAberto, chatLargura, notasLargura, ladoProporcao, flutuante, flutX, flutY, flutAltura } = get();
+      localStorage.setItem(CHAVE, JSON.stringify({ chatAberto, chatLargura, notasLargura, ladoProporcao, flutuante, flutX, flutY, flutAltura }));
     } catch {
       // sem armazenamento: vale só nesta visita
     }
