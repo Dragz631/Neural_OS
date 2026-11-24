@@ -43,7 +43,7 @@ export function useTrofeus() {
     useTrofeusPagos.getState().pagar(novos.map((t) => t.id));
     useDiarioSemana.getState().trofeus(novos.map((t) => ({ id: t.id, nome: t.nome })));
     useStudy.getState().addXp(novos.reduce((s, t) => s + t.xp, 0));
-    for (const t of novos) toast({ title: `Troféu: ${t.nome}`, description: t.xp ? `+${t.xp} XP` : 'Medalha (sem XP: XP só com aprendizado conferido)', variant: 'success' });
+    for (const t of novos) toast({ title: t.nome, description: t.xp ? `+${t.xp} XP` : 'Medalha (sem XP: XP só com aprendizado conferido)', variant: 'conquista' });
   }, [lista, pagos]);
 
   return lista;

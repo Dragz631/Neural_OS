@@ -1,3 +1,4 @@
+import { Pensando } from './Pensando';
 import { useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, LifeBuoy, RotateCcw, Sparkles, Trash2, X } from 'lucide-react';
 import { ACERTOS_PRA_FIRMAR, ATALHOS_BASE, respostaCerta } from '../domain/base';
@@ -165,7 +166,7 @@ function VerBase({ baseId }: { baseId: string }) {
     return (
       <div className="flex flex-col items-center gap-3 py-10 text-center">
         <Orbe estado="thinking" tamanho={72} />
-        <p className="text-sm text-muted">O professor está pensando em outro jeito de mostrar…</p>
+        <Pensando texto="o professor está pensando em outro jeito de mostrar" className="text-sm" />
       </div>
     );
 

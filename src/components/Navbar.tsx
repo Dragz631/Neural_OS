@@ -1,9 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { aoMudarSincronia, estadoSincronia } from '../lib/sincronia';
 import { AvatarPerfil } from './AvatarAscii';
 import { Cpu, Link2, Palette, Settings, Smartphone, Zap } from 'lucide-react';
 import { levelFromXp } from '../domain/xp';
 import { TABS, useNav } from '../store/nav';
+import { NOME_CURTO } from './abas';
 import { useConexoes } from '../store/conexoes';
 import { useStudy } from '../store/study';
 import { useUI } from '../store/ui';
@@ -19,8 +20,6 @@ export function Navbar() {
   const { tab, go } = useNav();
   const xp = useStudy((s) => s.profile.xp);
   const professor = useConexoes((s) => s.conexoes.find((c) => c.id === (s.motores.professor ?? s.motores.dificil ?? s.motores.leve)));
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [conexoesOpen, setConexoesOpen] = useState(false);
   const painel = useUI((s) => s.painel);
   const abrirPainel = useUI((s) => s.abrir);
   const fecharPainel = useUI((s) => s.fechar);
@@ -34,14 +33,18 @@ export function Navbar() {
   const sinc = useSyncExternalStore(aoMudarSincronia, estadoSincronia);
 
   return (
-    <nav className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur">
-      <div className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
+    <nav className="sticky top-0 z-40 border-b border-line bg-bg/95 backdrop-blur" style={{ paddingTop: 'var(--topo-seguro)' }}>
+      <div className="mx-auto flex min-h-12 max-w-[1500px] items-center gap-x-4 gap-y-1 px-4 py-2">
         <button type="button" onClick={() => go('lobby')} className="flex items-center gap-2 text-accent">
           <span className="h-2 w-2 rounded-full bg-accent shadow-[0_0_8px_var(--color-accent)]" />
           <span className="titulo-cromo fonte-titulo text-xs font-bold tracking-[0.3em]">NEURAL_OS</span>
         </button>
+        {/* No celular as abas ficam embaixo; aqui em cima só o nome de onde você está. */}
+        <span className="fonte-titulo truncate text-[11px] uppercase tracking-widest text-muted md:hidden">
+          / {NOME_CURTO[tab]}
+        </span>
 
-        <div className="order-3 flex w-full gap-1 overflow-x-auto md:order-none md:w-auto md:flex-1">
+        <div className="hidden min-w-0 flex-1 gap-1 overflow-x-auto md:flex">
           {TABS.map((t, i) => (
             <button
               key={t.id}
@@ -67,17 +70,20 @@ export function Navbar() {
               aria-label={sinc === 'ok' ? 'Sincronizado' : 'Sem conexão com o PC'}
             />
           )}
-          <div className="hidden items-center gap-2 sm:flex" title={`${into}/${needed} XP para o próximo nível`}>
-            <AvatarPerfil tamanho={24} />
+          <div className="flex items-center gap-2" title={`${into}/${needed} XP para o próximo nível`}>
+            <span className="hidden sm:inline-flex">
+              <AvatarPerfil tamanho={24} />
+            </span>
             <Zap size={12} className="text-accent" />
-            <span className="font-bold text-accent">NV {level}</span>
-            <div className="h-1.5 w-16 overflow-hidden rounded bg-panel-2">
+            <span className="whitespace-nowrap font-bold text-accent">NV {level}</span>
+            <div className="hidden h-1.5 w-16 overflow-hidden rounded bg-panel-2 sm:block">
               <div className="h-full bg-accent" style={{ width: `${(into / needed) * 100}%` }} />
             </div>
           </div>
+          <div className="hidden items-center gap-2 md:flex">
           <button
             type="button"
-            onClick={() => setConexoesOpen(true)}
+            onClick={() => abrirPainel('conexoes')}
             title="Conexões: quais modelos fazem o trabalho do professor"
             className="flex items-center gap-1.5 rounded border border-line px-2 py-1 text-muted hover:border-accent hover:text-accent"
           >
@@ -101,20 +107,14 @@ export function Navbar() {
           <button type="button" onClick={() => abrirPainel('tema')} aria-label="Aparência" title="Aparência: cores, letras e efeitos" className="rounded border border-line p-1.5 text-muted hover:border-accent hover:text-accent">
             <Palette size={12} />
           </button>
-          <button type="button" onClick={() => setSettingsOpen(true)} aria-label="Configurações" className="rounded border border-line p-1.5 text-muted hover:border-accent hover:text-accent">
+          <button type="button" onClick={() => abrirPainel('config')} aria-label="Configurações" className="rounded border border-line p-1.5 text-muted hover:border-accent hover:text-accent">
             <Settings size={12} />
           </button>
+          </div>
         </div>
       </div>
-      <SettingsModal
-        open={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        onConexoes={() => {
-          setSettingsOpen(false);
-          setConexoesOpen(true);
-        }}
-      />
-      <ConexoesModal open={conexoesOpen} onClose={() => setConexoesOpen(false)} />
+      <SettingsModal open={painel === 'config'} onClose={fecharPainel} onConexoes={() => abrirPainel('conexoes')} />
+      <ConexoesModal open={painel === 'conexoes'} onClose={fecharPainel} />
       <TemaModal open={temaOpen} onClose={fecharPainel} />
       <ConectarFontes open={painel === 'fontes'} onClose={fecharPainel} />
       <AcessoCelular open={painel === 'celular'} onClose={fecharPainel} />

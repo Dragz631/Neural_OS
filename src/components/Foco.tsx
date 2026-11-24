@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, Coffee, Pause, Play, Square, Timer } from 'lucide-react';
+import { Bell, ChevronDown, Coffee, Pause, Play, Square, Timer } from 'lucide-react';
 import { dicaDoBloco, MOTIVOS_PARADA, RESPIRACAO, restante, RITMOS, ritmoDa, ritmoPor, type IdRitmo, type MotivoParada } from '../domain/foco';
 import { toLocalDate } from '../domain/dates';
 import { sons } from '../services/sons';
@@ -272,6 +272,7 @@ export function ComecarFoco({ topicId, compacto = false }: { topicId?: string; c
   const hoje = ritmoDeHoje();
   const [ritmo, setRitmo] = useState<IdRitmo>(ritmoFixo ?? hoje.ritmo);
   const [blocos, setBlocos] = useState(hoje.blocos);
+  const [ajustar, setAjustar] = useState(false);
   const r = ritmoPor(ritmo, meu);
   const podeAvisar = typeof Notification !== 'undefined' && Notification.permission === 'default';
   const campo = (rotulo: string, chave: keyof typeof meu, max: number) => (
@@ -299,17 +300,37 @@ export function ComecarFoco({ topicId, compacto = false }: { topicId?: string; c
       </div>
     );
   }
+  const total = Math.round((blocos * r.foco + (blocos - 1) * r.pausa) / 5) * 5;
   return (
-    <div className={cn('flex flex-wrap items-center gap-2', compacto && 'text-xs')}>
-      <Button
-        variant="primary"
-        onClick={() => {
-          useFoco.getState().fixarRitmo(ritmo === hoje.ritmo && !ritmoFixo ? undefined : ritmo);
-          useFoco.getState().comecar(topicId, ritmo, blocos);
-        }}
-      >
-        <Play size={14} /> Começar estudo guiado
-      </Button>
+    <div className={cn('space-y-2', compacto && 'text-xs')}>
+      <div className="flex flex-wrap items-stretch gap-2">
+        <Button
+          variant="primary"
+          className="botao-ascii grow sm:grow-0"
+          onClick={() => {
+            useFoco.getState().fixarRitmo(ritmo === hoje.ritmo && !ritmoFixo ? undefined : ritmo);
+            useFoco.getState().comecar(topicId, ritmo, blocos);
+          }}
+        >
+          <Play size={14} /> Começar estudo guiado
+        </Button>
+        {/* O ritmo fica recolhido: na tela, só o resumo. Tocar abre os ajustes. */}
+        <button
+          type="button"
+          onClick={() => setAjustar((a) => !a)}
+          aria-expanded={ajustar}
+          title="Ajustar ritmo e número de blocos"
+          className="chip-toque flex items-center gap-1.5 rounded border border-line px-2.5 text-xs text-muted hover:border-accent hover:text-fg"
+        >
+          <Timer size={13} className="text-accent" />
+          <span className="tabular-nums">
+            {blocos}×{r.foco} min ≈ {total} min
+          </span>
+          <ChevronDown size={12} className={cn('transition-transform', ajustar && 'rotate-180')} />
+        </button>
+      </div>
+      {ajustar && (
+      <div className="flex flex-wrap items-center gap-2 rounded border border-line bg-bg/60 p-2">
       <Select value={ritmo} onChange={(e) => setRitmo(e.target.value as IdRitmo)} className="w-auto py-1 text-xs" aria-label="Ritmo do estudo guiado">
         {(Object.keys(RITMOS) as Exclude<IdRitmo, 'meu'>[]).map((id) => (
           <option key={id} value={id}>
@@ -332,14 +353,16 @@ export function ComecarFoco({ topicId, compacto = false }: { topicId?: string; c
           {campo('longa a cada', 'aCada', 8)}
         </div>
       )}
-      <span className="text-[10px] text-muted">
-        {blocos} bloco{blocos > 1 ? 's' : ''} de {r.foco} min ≈ {Math.round((blocos * r.foco + (blocos - 1) * r.pausa) / 5) * 5} min no total
+      <span className="text-[11px] text-muted">
+        {blocos} bloco{blocos > 1 ? 's' : ''} de {r.foco} min ≈ {total} min no total
         {energia ? ` (${ROTULO_ENERGIA[energia]} no check-in)` : ''}
       </span>
       {podeAvisar && (
-        <button type="button" onClick={() => void Notification.requestPermission()} className="flex items-center gap-1 text-[10px] text-muted hover:text-accent" title="Avisar quando o bloco acabar, mesmo com o app em segundo plano">
+        <button type="button" onClick={() => void Notification.requestPermission()} className="flex items-center gap-1 text-[11px] text-muted hover:text-accent" title="Avisar quando o bloco acabar, mesmo com o app em segundo plano">
           <Bell size={11} /> avisar no navegador
         </button>
+      )}
+      </div>
       )}
     </div>
   );

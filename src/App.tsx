@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
+import { AbasCelular } from './components/AbasCelular';
 import { NextStepBar } from './components/NextStepBar';
 import { Toaster } from './components/Toaster';
 import { TarefasBar } from './components/TarefasBar';
@@ -54,6 +55,7 @@ export default function App() {
           <Page />
         </Suspense>
       </main>
+      <AbasCelular />
       <Toaster />
     </div>
   );

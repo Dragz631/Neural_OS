@@ -89,7 +89,7 @@ export function VideosProfessor({ topic, lesson }: { topic: Topic; lesson: Lesso
         </div>
       )}
       {fixado && (
-        <div className="fixed bottom-4 left-4 z-40 w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-accent/60 bg-panel shadow-2xl">
+        <div className="fixed bottom-[calc(var(--barra-abas)+1rem)] left-4 z-40 w-[340px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-lg border border-accent/60 bg-panel shadow-2xl">
           <div className="flex items-center justify-between px-2 py-1 text-[10px] text-muted">
             <span className="truncate">{videos.find((v) => v.id === fixado)?.titulo}</span>
             <button type="button" onClick={() => setFixado(undefined)} className="hover:text-fg" title="Soltar">

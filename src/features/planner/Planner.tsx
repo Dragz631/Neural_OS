@@ -104,9 +104,16 @@ function CheckinCard() {
             <ul className="space-y-1.5">
               {missions.map((m) => (
                 <li key={m.id} className={cn('flex items-center gap-2 rounded border border-line bg-bg px-2.5 py-1.5 text-sm', m.done && 'opacity-50 line-through')}>
-                  <span className="flex-1 truncate">{m.title}</span>
-                  <Badge>{KIND_META[m.kind].label}</Badge>
-                  <span className="w-14 text-right text-xs text-muted">{m.minutes} min</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{m.title}</span>
+                    <span className="block text-[11px] uppercase tracking-wider text-muted sm:hidden">
+                      {KIND_META[m.kind].label} · {m.minutes} min
+                    </span>
+                  </span>
+                  <span className="hidden sm:inline-flex">
+                    <Badge>{KIND_META[m.kind].label}</Badge>
+                  </span>
+                  <span className="hidden w-14 text-right text-xs text-muted sm:inline">{m.minutes} min</span>
                   <Button className="px-2 py-0.5 text-[10px]" onClick={() => go(KIND_META[m.kind].tab, m.topicId)}>
                     Ir
                   </Button>

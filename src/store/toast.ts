@@ -2,7 +2,7 @@ import { create } from 'zustand';
 
 // Avisos rápidos no canto da tela. Somem sozinhos depois de alguns segundos.
 
-export type ToastVariant = 'default' | 'success' | 'destructive';
+export type ToastVariant = 'default' | 'success' | 'destructive' | 'conquista';
 
 export interface ToastItem {
   id: number;
@@ -24,5 +24,5 @@ export function dismissToast(id: number) {
 export function toast({ title, description, variant = 'default' }: { title: string; description?: string; variant?: ToastVariant }) {
   const id = nextId++;
   useToasts.setState((s) => ({ toasts: [{ id, title, description, variant }, ...s.toasts].slice(0, LIMIT) }));
-  setTimeout(() => dismissToast(id), DURATION_MS);
+  setTimeout(() => dismissToast(id), variant === 'conquista' ? DURATION_MS + 2000 : DURATION_MS);
 }

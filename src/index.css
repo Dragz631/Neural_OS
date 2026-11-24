@@ -20,7 +20,7 @@
   --color-accent: #00ff66;
   --color-on-accent: #000000;
   --color-warn: #ffb347;
-  --color-danger: #ff5570;
+  --color-danger: #ffb000; /* nunca vermelho: "perigo" é âmbar */
   --color-info: #7cf0ff;
   --font-mono: "JetBrains Mono", "Cascadia Code", Consolas, ui-monospace, monospace;
 }
@@ -419,4 +419,195 @@ html .excalidraw .popover {
 .carta-lousa .excalidraw .disable-zen-mode--visible { display: none !important; }
 @media (prefers-reduced-motion: reduce) {
   .carta-fio, .carta-entra { animation: none; }
+}
+
+/* ═══ Refatoração de design (24/11/2026) ═════════════════════════════════════
+   Celular com cara de app, toques de 44 px, leitura melhor e animações ASCII.
+   Tudo respeita o tema (variáveis) e o "movimento" escolhido em Aparência. */
+
+/* Altura da barra de abas de baixo (só no celular). Quem flutua no rodapé soma isso. */
+:root {
+  --barra-abas: 0px;
+  --chat-cel: 44dvh; /* altura do chat do professor no celular */
+  --topo-seguro: env(safe-area-inset-top, 0px);
+}
+@media (max-width: 767px) {
+  :root {
+    --barra-abas: calc(58px + env(safe-area-inset-bottom, 0px));
+  }
+  body {
+    padding-bottom: var(--barra-abas);
+    /* Sem "pulo" de rolagem lateral e sem zoom de toque duplo atrasando o clique. */
+    overflow-x: hidden;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Texto ao lado de um botão, numa linha que quebra: o texto tem largura mínima de verdade,
+     então o botão desce pra linha de baixo em vez de espremer o texto numa coluna de 1 palavra. */
+  .flex-wrap > .min-w-0.flex-1 {
+    min-width: min(100%, 13rem);
+  }
+}
+
+/* Alvo de toque: 36 px no mouse, 44 px no dedo. */
+.chip-toque {
+  min-height: 2.25rem;
+}
+@media (pointer: coarse) {
+  .chip-toque {
+    min-height: 2.75rem;
+  }
+}
+
+/* Fita de chips que rola de lado: sem barra, com as pontas esmaecendo. */
+.fita-chips {
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 24px), transparent);
+}
+.fita-chips::-webkit-scrollbar {
+  display: none;
+}
+
+/* Botão: afunda 1 px quando aperta (resposta do toque). */
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+/* Botão principal com colchetes de terminal: no mouse, os [ ] fecham em volta. */
+.botao-ascii {
+  position: relative;
+}
+@media (hover: hover) {
+  .botao-ascii::before,
+  .botao-ascii::after {
+    position: absolute;
+    top: 50%;
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--color-accent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.16s, transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .botao-ascii::before {
+    content: '[';
+    left: -0.85em;
+    transform: translate(-6px, -50%);
+  }
+  .botao-ascii::after {
+    content: ']';
+    right: -0.85em;
+    transform: translate(6px, -50%);
+  }
+  .botao-ascii:hover::before,
+  .botao-ascii:hover::after,
+  .botao-ascii:focus-visible::before,
+  .botao-ascii:focus-visible::after {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}
+
+/* Foco do teclado visível e no estilo do tema. */
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* Barra de abas de baixo (celular): entra com a aba ativa marcada por um traço no topo. */
+.aba-baixo[aria-current='page'] .aba-baixo-marca {
+  transform: scaleX(1);
+}
+.aba-baixo-marca {
+  transform: scaleX(0);
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Folha que sobe de baixo (modais e "Mais" no celular). */
+@keyframes folha-sobe {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes fundo-entra {
+  from {
+    opacity: 0;
+  }
+}
+.folha-sobe {
+  animation: folha-sobe 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.fundo-entra {
+  animation: fundo-entra 0.2s ease-out;
+}
+@media (min-width: 640px) {
+  .folha-sobe {
+    animation: fundo-entra 0.16s ease-out;
+  }
+}
+
+/* "Pensando" em ASCII: barra de carga de terminal. */
+.ascii-carga {
+  font-family: var(--font-mono);
+  white-space: pre;
+  color: var(--color-accent);
+}
+
+/* Conquista: o aviso de troféu entra "imprimindo" a moldura. */
+@keyframes trofeu-moldura {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+.trofeu-entra {
+  animation: trofeu-moldura 0.5s steps(12, end);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folha-sobe,
+  .fundo-entra,
+  .trofeu-entra {
+    animation: none;
+  }
+  .aba-baixo-marca,
+  .botao-ascii::before,
+  .botao-ascii::after {
+    transition: none;
+  }
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
+}
+@media (pointer: coarse) {
+  .btn {
+    min-height: 2.75rem;
+  }
+}
+
+/* Grade sem colunas definidas (ex.: "grid lg:grid-cols-2" no celular): a coluna única encolhe
+   até a tela em vez de crescer até o tamanho do conteúdo (era o que estourava o Sandbox pra
+   456 px numa tela de 375). Fica na camada base: qualquer grid-cols-* da tela vale por cima. */
+@layer base {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* O Excalidraw tem z-index alto por dentro: isolado, ele nunca passa por cima da barra de abas. */
+html .excalidraw {
+  isolation: isolate;
+}
+
+/* Botão só de ícone: área de toque quadrada (28 px no mouse, 44 px no dedo). */
+.toque-icone {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+}
+@media (pointer: coarse) {
+  .toque-icone {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
 }

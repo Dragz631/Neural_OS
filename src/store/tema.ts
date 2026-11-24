@@ -88,6 +88,8 @@ export function aplicarTema(v: TemaValores) {
   raiz.dataset.scan = v.scanline ? 'on' : 'off';
   raiz.dataset.cromo = v.cromo ? 'on' : 'off';
   raiz.dataset.mov = v.movimento;
+  // A barra do navegador/sistema no celular acompanha o fundo do tema (parece app).
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', c.bg);
 }
 
 aplicarTema(useTema.getState().valores);

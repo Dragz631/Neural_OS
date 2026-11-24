@@ -1,3 +1,4 @@
+import { Pensando } from '../../../components/Pensando';
 import { Play, Volume2, VolumeX, Zap } from 'lucide-react';
 import { useState, type ComponentType } from 'react';
 import { TIPOS_CARTAO, type Cartao, type TipoCartao } from '../../../domain/cartoes';
@@ -34,6 +35,7 @@ export function FeedCartoes() {
 
   return (
     <Panel
+      className="flex flex-col"
       accent={r.fase === 'jogando'}
       title="Feed // 1 minuto por cartão"
       actions={
@@ -46,7 +48,12 @@ export function FeedCartoes() {
       }
     >
       {r.fase === 'parado' && <Inicio onComecar={r.comecar} />}
-      {r.fase === 'carregando' && <p className="py-10 text-center text-sm text-muted">{r.criandoJogo ? 'A IA está inventando o jogo da 1ª pergunta… (os outros saem enquanto você joga)' : r.carregando ? 'O professor está preparando os cartões…' : 'Montando a rodada…'}</p>}
+      {r.fase === 'carregando' && (
+        <Pensando
+          className="my-auto justify-center py-10"
+          texto={r.criandoJogo ? 'a IA está inventando o jogo da 1ª pergunta (os outros saem enquanto você joga)' : r.carregando ? 'o professor está preparando os cartões' : 'montando a rodada'}
+        />
+      )}
       {r.fase === 'vazio' && <Vazio />}
       {r.fase === 'jogando' && r.cartao && (
         <Jogando cartao={r.cartao} indice={r.indice} combo={r.combo} pop={r.pop} onResponder={r.responder} onProximo={r.proximo} />
@@ -59,7 +66,7 @@ export function FeedCartoes() {
 
 function Inicio({ onComecar }: { onComecar: () => void }) {
   return (
-    <div className="space-y-3 py-6 text-center">
+    <div className="my-auto space-y-3 py-6 text-center">
       <p className="text-sm text-muted">Uma rodada surpresa do que você já estudou. Acertos seguidos multiplicam o XP.</p>
       <Button variant="primary" onClick={onComecar}>
         <Play size={13} /> Começar rodada
@@ -71,7 +78,7 @@ function Inicio({ onComecar }: { onComecar: () => void }) {
 function Vazio() {
   const temTopicos = useStudy((s) => s.topics.length > 0);
   return (
-    <p className="py-8 text-center text-sm text-muted">
+    <p className="my-auto py-8 text-center text-sm text-muted">
       {temTopicos ? 'Ainda não tem nada estudado pra revisar. Faça o próximo passo lá em cima e o feed acende.' : 'Crie sua primeira matéria e o feed acende com cartões dela.'}
     </p>
   );

@@ -58,7 +58,7 @@ function Carta({ c, onTopo }: { c: CartaTravei; onTopo: boolean }) {
         <span className="min-w-0 flex-1 truncate text-[10px] text-muted" title={`${c.materia ? `${c.materia} › ` : ''}${c.topico} · ${NOME_ORIGEM[c.origem]} · ${quando}`}>
           {NOME_ORIGEM[c.origem]} · {quando}
         </span>
-        <button type="button" onClick={() => useCartas.getState().atualizar(c.id, { escondida: true })} className="rounded p-0.5 text-muted hover:text-fg" title="Esconder atrás do chat">
+        <button type="button" onClick={() => useCartas.getState().atualizar(c.id, { escondida: true })} className="toque-icone rounded text-muted hover:text-fg" title="Esconder atrás do chat">
           <EyeOff size={13} />
         </button>
         <button
@@ -69,12 +69,12 @@ function Carta({ c, onTopo }: { c: CartaTravei; onTopo: boolean }) {
             useBoards.getState().setActive(lousaId);
             go('lousa');
           }}
-          className="rounded p-0.5 text-muted hover:text-accent disabled:opacity-30"
+          className="toque-icone rounded text-muted hover:text-accent disabled:opacity-30"
           title={c.naLousa ? 'Abrir na sua Lousa (grupo do professor)' : 'Ainda indo pra Lousa…'}
         >
           <PenLine size={13} />
         </button>
-        <button type="button" onClick={() => useCartas.getState().atualizar(c.id, { fechada: true })} className="rounded p-0.5 text-muted hover:text-fg" title="Entendi: tirar da pilha (continua na Lousa)">
+        <button type="button" onClick={() => useCartas.getState().atualizar(c.id, { fechada: true })} className="toque-icone rounded text-muted hover:text-fg" title="Entendi: tirar da pilha (continua na Lousa)">
           <X size={13} />
         </button>
       </header>
@@ -113,6 +113,40 @@ function Ponta({ c, i, style }: { c: CartaTravei; i: number; style: React.CSSPro
   );
 }
 
+/**
+ * Celular: a carta não pode tampar a tela (antes ela + o chat cobriam 96% e prendiam a pessoa).
+ * Fica recolhida numa faixa fina em cima do chat; tocar abre a carta inteira por cima da aula.
+ */
+function CartaCelular({ c }: { c?: CartaTravei }) {
+  const [aberta, setAberta] = useState(false);
+  if (!c) return null;
+  if (!aberta) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAberta(true)}
+        className="carta-entra fixed inset-x-2 z-40 flex min-h-11 items-center gap-2 rounded-t-lg border-2 border-b-0 border-warn/70 bg-panel px-3 text-left text-xs"
+        style={{ bottom: 'calc(var(--barra-abas) + var(--chat-cel))' }}
+        aria-label="Abrir a carta Travei aqui"
+      >
+        <span className="fonte-titulo shrink-0 text-[11px] font-bold uppercase tracking-widest text-warn">Travei aqui</span>
+        <span className="min-w-0 flex-1 truncate text-muted">“{c.trecho}”</span>
+        <Eye size={14} className="shrink-0 text-warn" />
+      </button>
+    );
+  }
+  return (
+    <div className="folha-sobe fixed inset-x-2 top-[calc(var(--topo-seguro)+3.5rem)] z-[46] flex flex-col" style={{ bottom: 'calc(var(--barra-abas) + 0.5rem)' }}>
+      <button type="button" onClick={() => setAberta(false)} className="mb-1 ml-auto flex min-h-11 items-center gap-1 rounded border border-line bg-panel px-3 text-xs text-muted">
+        <EyeOff size={13} /> recolher
+      </button>
+      <div className="min-h-0 flex-1">
+        <Carta c={c} onTopo />
+      </div>
+    </div>
+  );
+}
+
 export function CartasTravei({ topicId, chat, celular }: { topicId: string; chat: { x: number; y: number; w: number; h: number }; celular: boolean }) {
   const todas = useCartas((s) => s.cartas);
   const abertas = useMemo(() => todas.filter((c) => c.topicId === topicId && !c.fechada), [todas, topicId]);
@@ -120,14 +154,7 @@ export function CartasTravei({ topicId, chat, celular }: { topicId: string; chat
   const escondidas = abertas.filter((c) => c.escondida).slice(0, 5);
   if (!abertas.length) return null;
 
-  if (celular) {
-    const c = visiveis[0];
-    return c ? (
-      <div className="fixed inset-x-2 bottom-[63dvh] z-40 h-[34dvh]">
-        <Carta c={c} onTopo />
-      </div>
-    ) : null;
-  }
+  if (celular) return <CartaCelular c={visiveis[0]} />;
 
   // À esquerda do chat; se não couber, à direita.
   const esquerda = chat.x - CW - FIO >= 8;

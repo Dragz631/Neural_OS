@@ -16,6 +16,7 @@ import { useIALigada } from '../../store/conexoes';
 import { useRascunhos, type MensagemChat } from '../../store/rascunhos';
 import { useSelecaoQuadro } from '../../store/selecaoQuadro';
 import { useBoards } from '../lousa/boardsStore';
+import { Pensando } from '../../components/Pensando';
 import { Orbe } from '../../components/Orbe';
 import { useGavetaBase } from '../../store/gavetaBase';
 import { useCartas, type OrigemTravei } from '../../store/cartas';
@@ -195,7 +196,7 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
         type="button"
         onClick={() => mover({ aberto: true })}
         data-tour="chat"
-        className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full border border-accent bg-panel px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-accent shadow-lg hover:bg-accent/10"
+        className="btn fixed bottom-[calc(var(--barra-abas)+1rem)] right-4 z-40 flex min-h-11 items-center gap-2 rounded-full border border-accent bg-panel px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-accent shadow-lg hover:bg-accent/10"
         title="Ajustes rápidos com o professor: mais fácil, desenha isso, um exemplo..."
       >
         <MessageCircle size={16} /> Perguntar ao professor
@@ -204,7 +205,7 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
   }
 
   const posicao = celular
-    ? 'fixed inset-x-0 bottom-0 h-[62dvh] rounded-t-lg border-t'
+    ? 'folha-sobe fixed inset-x-0 bottom-[var(--barra-abas)] h-[var(--chat-cel)] rounded-t-xl border-t'
     : janela.preso
       ? 'fixed bottom-0 right-0 top-[52px] w-[360px] border-l'
       : 'fixed rounded-lg border';
@@ -232,16 +233,16 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
           <p className="text-[10px] text-muted">{ajustesAula ? `${ajustesAula} ajuste${ajustesAula > 1 ? 's' : ''} nesta aula` : 'ajustes rápidos da aula'}</p>
         </div>
         {!celular && (
-          <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => mover({ preso: !janela.preso })} className="rounded p-1 text-muted hover:text-accent" title={janela.preso ? 'Soltar (janela flutuante)' : 'Prender na lateral'}>
+          <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => mover({ preso: !janela.preso })} className="toque-icone rounded text-muted hover:text-accent" title={janela.preso ? 'Soltar (janela flutuante)' : 'Prender na lateral'}>
             {janela.preso ? <PanelRightClose size={15} /> : <PanelRightOpen size={15} />}
           </button>
         )}
         {msgs.length > 0 && (
-          <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => confirm('Apagar a conversa deste tópico?') && useRascunhos.getState().limparChat(topic.id)} className="rounded p-1 text-muted hover:text-danger" title="Apagar a conversa">
+          <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => confirm('Apagar a conversa deste tópico?') && useRascunhos.getState().limparChat(topic.id)} className="toque-icone rounded text-muted hover:text-danger" title="Apagar a conversa">
             <Trash2 size={14} />
           </button>
         )}
-        <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => mover({ aberto: false })} className="rounded p-1 text-muted hover:text-fg" title="Fechar">
+        <button type="button" onPointerDown={(e) => e.stopPropagation()} onClick={() => mover({ aberto: false })} className="toque-icone rounded text-muted hover:text-fg" title="Fechar">
           <X size={15} />
         </button>
       </header>
@@ -288,7 +289,7 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
             )}
           </div>
         ))}
-        {loading && <p className="text-xs text-muted">O professor está pensando…</p>}
+        {loading && <Pensando texto="o professor está pensando" />}
         {error && <p className="text-xs text-warn">{error}</p>}
         <div ref={fim} />
       </div>

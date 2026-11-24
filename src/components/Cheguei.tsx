@@ -57,7 +57,7 @@ function CardChegar() {
           <p className="fonte-titulo text-[11px] uppercase tracking-[0.25em] text-accent">Chegou pra estudar?</p>
           <p className="text-sm text-muted">Aperta aqui, me conta como você chegou e eu deixo tudo pronto: o que estudar, o ritmo e a aula.</p>
         </div>
-        <Button variant="primary" className="px-5 py-2.5 text-sm" onClick={() => setAberto(true)}>
+        <Button variant="primary" className="botao-ascii w-full px-5 py-2.5 text-sm sm:w-auto" onClick={() => setAberto(true)}>
           <DoorOpen size={16} /> Cheguei
         </Button>
       </section>

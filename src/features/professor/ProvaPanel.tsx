@@ -1,3 +1,4 @@
+import { Pensando } from '../../components/Pensando';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EyeOff, GraduationCap, MessageCircleQuestion, RotateCcw, Send, Sparkles } from 'lucide-react';
 import { useAI } from '../../hooks/useAI';
@@ -259,7 +260,7 @@ function EnsinarZe({
             <p className="whitespace-pre-wrap leading-snug">{f.texto}</p>
           </div>
         ))}
-        {loading && <p className="text-xs text-muted">{NOME_ZE} está pensando…</p>}
+        {loading && <Pensando texto={`${NOME_ZE} está pensando`} />}
         <div ref={fim} />
       </div>
       {error && <p className="text-xs text-warn">{error}</p>}

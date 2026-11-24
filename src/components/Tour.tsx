@@ -158,7 +158,8 @@ function PassoTour({ i }: { i: number }) {
   useLayoutEffect(() => {
     let rolou = false;
     const medir = () => {
-      const el = p.alvo ? document.querySelector<HTMLElement>(`[data-tour="${p.alvo}"]`) : null;
+      // O mesmo alvo pode existir no topo (PC) e na barra de baixo (celular): vale o que está visível.
+      const el = p.alvo ? ([...document.querySelectorAll<HTMLElement>(`[data-tour="${p.alvo}"]`)].find((e) => e.getClientRects().length > 0) ?? null) : null;
       if (el && !rolou) {
         // Deixa espaço em cima pro cartão (uns 360 px); elemento alto demais vai centralizado.
         const r = el.getBoundingClientRect();

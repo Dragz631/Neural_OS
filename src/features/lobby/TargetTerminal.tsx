@@ -101,7 +101,7 @@ function Target() {
           )}
           {!trilha.rodando && !trilha.erro && temTrilha && <p className="text-[11px] text-muted">Trilha pronta: Prof. A.Ilson → Roadmap.</p>}
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" onClick={() => go('professor', topic.id)}>
+            <Button variant="primary" className="botao-ascii" onClick={() => go('professor', topic.id)}>
               <GraduationCap size={14} /> Iniciar sessão no Prof. A.Ilson
             </Button>
             <Button onClick={() => go('sandbox', topic.id)}>

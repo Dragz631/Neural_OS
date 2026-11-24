@@ -107,43 +107,49 @@ Não dá pra desfazer (faça um backup em Configurações se tiver dúvida).`;
 
   return (
     <div className="mx-auto max-w-[1500px] space-y-4 p-4">
-      <Panel>
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="min-w-[240px] flex-1">
-            <Label>Aula de hoje: qual matéria?</Label>
-            <MateriaPicker value={topicId} onChange={escolher} onNovoTopico={() => setNewTopicOpen(true)} />
+      {/* Cabeçalho da aula: linha 1 = rótulo + Aula/Roadmap; linha 2 = a fita de matérias (rola de lado);
+          linha 3 = próximo tópico à esquerda, o botão do estudo guiado à direita. Nada espreme nada. */}
+      <Panel className="space-y-3">
+        <div className="flex items-center gap-2">
+          <span className="fonte-titulo text-[11px] font-bold uppercase tracking-[0.18em] text-muted">Aula de hoje</span>
+          <span className="hidden text-xs text-muted/80 sm:inline">· toque na matéria</span>
+          <div role="tablist" aria-label="Ver" className="ml-auto flex rounded border border-line p-0.5">
+            {([['aula', 'Aula'], ['roadmap', 'Roadmap']] as const).map(([id, rotulo]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={visao === id}
+                onClick={() => setVisao(id)}
+                className={cn('chip-toque fonte-titulo rounded px-3 text-[11px] uppercase tracking-widest transition-colors', visao === id ? 'bg-accent text-on-accent' : 'text-muted hover:text-fg')}
+              >
+                {rotulo}
+              </button>
+            ))}
           </div>
-          {topic && <ComecarFoco topicId={topic.id} />}
-        </div>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {([['aula', 'Aula'], ['roadmap', 'Roadmap']] as const).map(([id, rotulo]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setVisao(id)}
-              className={cn('fonte-titulo rounded border px-3 py-1 text-[10px] uppercase tracking-widest', visao === id ? 'border-accent bg-accent/10 text-accent' : 'border-line text-muted hover:text-fg')}
-            >
-              {rotulo}
-            </button>
-          ))}
-          {visao === 'roadmap' && subjects.length > 1 && (
-            <Select value={materiaId ?? ''} onChange={(e) => setMateriaRM(e.target.value || undefined)} className="max-w-[220px]">
-              {subjects.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </Select>
-          )}
           {materia && (
-            <Button variant="danger" className="ml-auto px-2 py-1 text-[10px]" onClick={apagar} title="Apaga a matéria inteira: tópicos, lousas e roadmap">
-              <Trash2 size={12} /> Apagar matéria
-            </Button>
+            <button type="button" onClick={apagar} aria-label={`Apagar a matéria ${materia.name}`} title="Apagar a matéria inteira: tópicos, lousas e roadmap" className="chip-toque grid place-items-center rounded border border-line px-2 text-muted hover:border-danger hover:text-danger">
+              <Trash2 size={14} />
+            </button>
           )}
         </div>
-        {topic && (
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted">
-            <span>{topicPath(subjects, topic)}</span>
+        {visao === 'roadmap' && subjects.length > 1 ? (
+          <Select value={materiaId ?? ''} onChange={(e) => setMateriaRM(e.target.value || undefined)} className="sm:max-w-[320px]" aria-label="Matéria do roadmap">
+            {subjects.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </Select>
+        ) : (
+          <div className="grid items-end gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
+            <MateriaPicker value={topicId} onChange={escolher} onNovoTopico={() => setNewTopicOpen(true)} />
+            {topic && <ComecarFoco topicId={topic.id} />}
+          </div>
+        )}
+        {topic && visao === 'aula' && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-2 text-[11px] text-muted">
+            <span className="truncate">{topicPath(subjects, topic)}</span>
             <Badge>domínio {topic.mastery}%</Badge>
             {topic.lastStudiedAt && (isDue(topic.review) ? <Badge color="var(--color-warn)">revisão vencida</Badge> : <Badge>próxima revisão {formatShort(topic.review.due)}</Badge>)}
           </div>

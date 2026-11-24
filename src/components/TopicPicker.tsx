@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { ChevronDown, Plus } from 'lucide-react';
 import type { Id } from '../domain/types';
 import { useStudy } from '../store/study';
@@ -52,17 +52,28 @@ export function MateriaPicker({ value, onChange, onNovoTopico }: { value?: Id; o
     setPorque({ topicId: p.topicId, texto: p.porque });
     onChange(p.topicId);
   };
+  // A matéria ativa sempre à vista na fita (com 7 matérias ela pode estar fora da tela).
+  const fita = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    fita.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [atual?.subjectId]);
   return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap gap-1.5">
+    <div className="min-w-0 space-y-2">
+      {/* Uma fita só, que rola de lado: nunca empurra o resto da tela pra baixo. */}
+      <div ref={fita} role="group" aria-label="Matéria" className="fita-chips -mx-1 flex snap-x gap-1.5 overflow-x-auto px-1 py-0.5">
         {subjects.map((s) => {
           const ativa = atual?.subjectId === s.id;
           return (
             <button
               key={s.id}
               type="button"
+              aria-pressed={ativa}
+              title={s.name}
               onClick={() => escolher(s.id)}
-              className={cn('flex max-w-full items-center gap-1.5 rounded border px-2.5 py-1 text-xs transition-colors', ativa ? 'border-accent bg-accent/10 text-fg' : 'border-line text-muted hover:border-accent/60 hover:text-fg')}
+              className={cn(
+                'chip-toque flex max-w-[20ch] shrink-0 snap-start items-center gap-1.5 rounded border px-2.5 text-xs transition-colors',
+                ativa ? 'border-accent bg-accent/10 font-bold text-fg' : 'border-line text-muted hover:border-accent/60 hover:text-fg',
+              )}
             >
               <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.color }} />
               <span className="truncate">{s.name}</span>
@@ -71,19 +82,18 @@ export function MateriaPicker({ value, onChange, onNovoTopico }: { value?: Id; o
         })}
       </div>
       {aviso ? (
-        <p className="text-[11px] text-warn">{aviso}</p>
+        <p className="text-xs text-warn">{aviso}</p>
       ) : atual ? (
-        <p className="text-[11px] leading-snug text-muted">
-          <span className="text-accent">Próximo:</span> <b className="text-fg">{atual.title}</b>
-          {porque?.topicId === atual.id && <> · {porque.texto}</>}
-        </p>
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs leading-snug">
+          <span className="fonte-titulo text-[11px] uppercase tracking-widest text-accent">&gt; próximo</span>
+          <b className="text-fg">{atual.title}</b>
+          {porque?.topicId === atual.id && <span className="text-muted">{porque.texto}</span>}
+          <button type="button" onClick={() => setManual((m) => !m)} aria-expanded={manual} className="flex items-center gap-1 text-muted underline decoration-dotted underline-offset-4 hover:text-fg">
+            trocar tópico <ChevronDown size={12} className={cn('transition-transform', manual && 'rotate-180')} />
+          </button>
+        </div>
       ) : (
-        <p className="text-[11px] text-muted">Toque na matéria: o professor já sabe onde você parou.</p>
-      )}
-      {atual && (
-        <button type="button" onClick={() => setManual((m) => !m)} className="flex items-center gap-1 text-[10px] text-muted hover:text-fg">
-          <ChevronDown size={11} className={cn('transition-transform', manual && 'rotate-180')} /> escolher outro tópico dessa matéria
-        </button>
+        <p className="text-xs text-muted">Toque na matéria: o professor já sabe onde você parou.</p>
       )}
       {manual && atual && (
         <div className="flex flex-wrap gap-2">
