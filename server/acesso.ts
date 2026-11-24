@@ -6,6 +6,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import QRCode from 'qrcode';
 import type { Plugin } from 'vite';
 
 // Acesso pelo celular, de qualquer rede (inclusive 5G): o PC abre um túnel (cloudflared, sem
@@ -222,10 +223,12 @@ export function acessoRemoto(env: Record<string, string>, raiz: string, mode = '
 
       const log = server.config.logger;
       /** O link no terminal, grande, pra achar fácil (Hugo, 24/11/2026: abrir no celular sem caçar). */
-      const avisarNoTerminal = (url: string) => {
+      const avisarNoTerminal = async (url: string) => {
         const linha = '─'.repeat(url.length + 4);
         const como = estado.senha ? 'Entre com a sua senha (fica 30 dias conectado).' : `PIN: ${estado.pin?.codigo ?? '—'}  (vale 10 min; crie uma senha no botão Celular do app)`;
-        log.info(`\n  📱 Neural-OS no celular (qualquer rede):\n  ┌${linha}┐\n  │  ${url}  │\n  └${linha}┘\n  ${como}\n`, { timestamp: false });
+        // QR no terminal: aponta a câmera do celular e abre (Hugo, 24/11/2026).
+        const qr = await QRCode.toString(url, { type: 'terminal', small: true }).catch(() => '');
+        log.info(`\n  📱 Neural-OS no celular (qualquer rede): aponte a câmera\n${qr}\n  ┌${linha}┐\n  │  ${url}  │\n  └${linha}┘\n  ${como}\n`, { timestamp: false });
       };
       let tentativas = 0;
       const religar = () => {
@@ -255,7 +258,7 @@ export function acessoRemoto(env: Record<string, string>, raiz: string, mode = '
             estado.url = m[0];
             estado.subindo = false;
             tentativas = 0;
-            avisarNoTerminal(m[0]);
+            void avisarNoTerminal(m[0]);
           }
         };
         proc.stdout.on('data', ler);
@@ -361,6 +364,14 @@ export function acessoRemoto(env: Record<string, string>, raiz: string, mode = '
                 erro: estado.erro,
                 podeInstalar: urlDeDownload() !== null,
               });
+            }
+            // O QR do link (só no PC): a janela do botão Celular mostra pra câmera do celular ler.
+            if (url === '/__acesso/qr.svg') {
+              if (!estado.url) return responder(res, 404, { erro: 'Túnel fechado.' });
+              res.statusCode = 200;
+              res.setHeader('Content-Type', 'image/svg+xml');
+              res.setHeader('Cache-Control', 'no-store');
+              return res.end(await QRCode.toString(estado.url, { type: 'svg', margin: 2, color: { dark: '#07110a', light: '#e6f5e6' } }));
             }
             if (req.method !== 'POST') return responder(res, 405, { erro: 'Use POST.' });
             if (url === '/__acesso/abrir') {

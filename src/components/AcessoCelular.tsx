@@ -183,7 +183,8 @@ export function AcessoCelular({ open, onClose }: { open: boolean; onClose: () =>
             <Badge color="var(--color-accent)">acesso aberto</Badge>
             <ol className="space-y-3 text-xs leading-relaxed">
               <li>
-                <b className="text-accent">1.</b> No celular, abra este endereço:
+                <b className="text-accent">1.</b> No celular, aponte a câmera pro QR (ou abra o endereço):
+                <img src={`/__acesso/qr.svg?u=${encodeURIComponent(e.url ?? '')}`} alt="QR code do endereço do celular" width={168} height={168} className="mt-2 rounded border border-accent/40 bg-[#e6f5e6] p-1" />
                 <div className="mt-1 flex items-center gap-2">
                   <code className="min-w-0 flex-1 break-all rounded bg-panel-2 px-2 py-1.5 text-fg">{e.url}</code>
                   <Button onClick={() => e.url && void copiar(e.url, 'url')} title="Copiar o endereço">
