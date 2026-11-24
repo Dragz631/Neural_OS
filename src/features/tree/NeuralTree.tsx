@@ -12,6 +12,7 @@ import { preRequisitoFraco } from '../../domain/materias';
 import { NovaMateriaModal } from '../materia/NovaMateriaModal';
 import { Badge, Button, Empty, Label, Panel, ProgressBar, Select } from '../../components/ui';
 import { LANGUAGES } from '../../domain/catalog';
+import { MedidorLed } from '../../components/graficos/Barras';
 
 interface View {
   x: number;
@@ -215,8 +216,9 @@ function DetailPanel({ node, onDeleted }: { node?: TreeNode; onDeleted: () => vo
 
   if (!node || node.kind === 'root') {
     return (
-      <Panel title="Detalhes">
-        <Empty>Clique num galho ou tópico da árvore.</Empty>
+      <Panel title="Domínio // por matéria">
+        <DominioPorMateria />
+        <p className="mt-3 text-[11px] text-muted">Clique num galho ou tópico da árvore pra ver os detalhes dele.</p>
       </Panel>
     );
   }
@@ -302,5 +304,43 @@ function DetailPanel({ node, onDeleted }: { node?: TreeNode; onDeleted: () => vo
       </div>
       <TopicModal key={t.id} open={topicOpen} onClose={() => setTopicOpen(false)} defaultSubjectId={t.subjectId} defaultParentId={t.id} />
     </Panel>
+  );
+}
+
+/**
+ * Quanto de cada matéria você domina: a média do domínio dos tópicos em barra ASCII,
+ * e quantos já passaram de 80% (o mesmo corte do troféu Arquiteto). Mais fraca primeiro.
+ */
+function DominioPorMateria() {
+  const subjects = useStudy((s) => s.subjects);
+  const topics = useStudy((s) => s.topics);
+  const linhas = subjects
+    .map((sub) => {
+      const ts = topics.filter((t) => t.subjectId === sub.id);
+      const media = ts.length ? Math.round(ts.reduce((a, t) => a + t.mastery, 0) / ts.length) : 0;
+      return { sub, total: ts.length, dominados: ts.filter((t) => t.mastery >= 80).length, media };
+    })
+    .sort((a, b) => a.media - b.media || a.sub.name.localeCompare(b.sub.name));
+  if (linhas.length === 0) return <Empty>Crie uma matéria e ela aparece aqui.</Empty>;
+  return (
+    <ul className="space-y-2.5">
+      {linhas.map(({ sub, total, dominados, media }) => (
+        <li key={sub.id} title={`${sub.name}: domínio médio ${media}%, ${dominados} de ${total} tópicos com 80% ou mais`}>
+          <div className="flex items-baseline justify-between gap-2 text-xs">
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: sub.color }} />
+              <span className="truncate text-fg">{sub.name}</span>
+            </span>
+            <span className="shrink-0 tabular-nums text-muted">
+              {dominados}/{total}
+            </span>
+          </div>
+          <div className="mt-1 flex items-center gap-2">
+            <MedidorLed valor={media} cor={sub.color} />
+            <span className="w-9 shrink-0 text-right text-[11px] font-bold tabular-nums text-fg">{media}%</span>
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { BatteryFull, BatteryLow, BatteryMedium, ChevronDown, ChevronLeft, ChevronRight, Plus, Wand2, X } from 'lucide-react';
 import { useRascunhos } from '../../store/rascunhos';
 import { addDays, formatShort, toLocalDate, weekStartOf, WEEKDAYS } from '../../domain/dates';
@@ -9,7 +9,8 @@ import { useFontesSemana } from '../../hooks/useSemana';
 import { KIND_META, useToday } from '../../hooks/useToday';
 import { useNav } from '../../store/nav';
 import { useChegada } from '../../store/chegada';
-import { newId, selectDueTopics, useStudy } from '../../store/study';
+import { minutesByDate, newId, selectDueTopics, useStudy } from '../../store/study';
+import { GraficoColunas, type Coluna } from '../../components/graficos/Barras';
 import { tamanhoSugerido } from '../../domain/revisao';
 import { TopicSelect } from '../../components/TopicPicker';
 import { Badge, Button, Empty, Input, Panel, Select } from '../../components/ui';
@@ -160,6 +161,17 @@ function WeekBoard({ weekStart, onShift }: { weekStart: string; onShift: (weeks:
     return { date, energia, herdadas, ajustado: aplicarEnergia([...herdadas, ...base], energia) };
   });
   const totalEstudo = dias.reduce((s, d) => s + d.ajustado.minutosEstudo, 0);
+  // Planejado x feito, dia a dia (o feito vem das sessões de estudo de verdade).
+  const sessions = useStudy((s) => s.sessions);
+  const feitos = useMemo(() => minutesByDate(sessions), [sessions]);
+  const totalFeito = dates.reduce((t, d) => t + (feitos[d] ?? 0), 0);
+  const colunas: Coluna[] = dias.map((d, i) => ({
+    rotulo: WEEKDAYS[i],
+    titulo: `${WEEKDAYS[i]} ${formatShort(d.date)}`,
+    valor: feitos[d.date] ?? 0,
+    referencia: d.ajustado.minutosEstudo,
+    hoje: d.date === today,
+  }));
   const diasAbertos = useRascunhos((s) => s.diasAbertos);
   const abrirDias = useRascunhos((s) => s.abrirDias);
   // Fechado por padrão, menos hoje: a semana cabe numa olhada só.
@@ -200,6 +212,12 @@ function WeekBoard({ weekStart, onShift }: { weekStart: string; onShift: (weeks:
         <span className="w-full text-muted">
           {vista === 1 ? 'Aula e prazo ficam; o estudo vira 5–10 min e o resto passa pro dia seguinte.' : vista === 2 ? 'O estudo encolhe pra uns 60%.' : 'Aulas e prazos nunca mudam, só o estudo.'}
         </span>
+      </div>
+      <div className="mb-4 rounded border border-line bg-bg/40 p-3">
+        <p className="mb-2 text-xs text-muted">
+          Feito <b className="tabular-nums text-accent">{totalFeito} min</b> de <b className="tabular-nums text-fg">{totalEstudo} min</b> planejados
+        </p>
+        <GraficoColunas colunas={colunas} unidade="min" nomeValor="estudado" nomeReferencia="planejado" />
       </div>
       <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {dias.map((d, i) => (

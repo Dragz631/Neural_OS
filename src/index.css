@@ -611,3 +611,19 @@ html .excalidraw {
     min-height: 2.75rem;
   }
 }
+
+/* Gráficos: cada coluna sobe da base em degraus (cara de pixel), uma vez, ao aparecer. */
+@keyframes coluna-sobe {
+  from {
+    transform: scaleY(0);
+  }
+}
+.grafico-coluna {
+  transform-origin: bottom;
+  animation: coluna-sobe 0.42s steps(6, end) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .grafico-coluna {
+    animation: none;
+  }
+}

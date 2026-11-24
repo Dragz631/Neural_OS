@@ -1,36 +1,48 @@
 import { useMemo } from 'react';
 import { BookOpen } from 'lucide-react';
-import { addDays, toLocalDate, weekStartOf, WEEKDAYS } from '../../domain/dates';
+import { addDays, formatShort, toLocalDate, weekdayIndex, weekStartOf, WEEKDAYS } from '../../domain/dates';
+import { GraficoColunas, type Coluna } from '../../components/graficos/Barras';
 import { useToday } from '../../hooks/useToday';
 import { useEntregas } from '../../store/entregas';
 import { useNav } from '../../store/nav';
 import { minutesByDate, topicPath, useStudy } from '../../store/study';
 import { Empty } from '../../components/ui';
 
-/** Horas reais por dia nesta semana (das sessões) + nota média. */
+/** Ritmo real: minutos por dia nas últimas 2 semanas (das sessões) + nota média da semana. */
 export function AbaFoco() {
   const sessions = useStudy((s) => s.sessions);
   const minutos = useMemo(() => minutesByDate(sessions), [sessions]);
-  const inicio = weekStartOf(toLocalDate());
-  const dias = Array.from({ length: 7 }, (_, i) => addDays(inicio, i));
-  const max = Math.max(60, ...dias.map((d) => minutos[d] ?? 0));
+  const hoje = toLocalDate();
+  const inicio = weekStartOf(hoje);
   const notas = sessions.filter((s) => s.date >= inicio && s.score !== undefined).map((s) => s.score!);
   const media = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length) : undefined;
-  const total = dias.reduce((s, d) => s + (minutos[d] ?? 0), 0);
+  const somaDe = (de: string, ate: string) => Object.entries(minutos).reduce((t, [d, m]) => (d >= de && d < ate ? t + m : t), 0);
+  const total = somaDe(inicio, addDays(inicio, 7));
+  const anterior = somaDe(addDays(inicio, -7), inicio);
+  // Duas semanas inteiras (a passada e esta), de segunda a domingo: dá pra comparar dia com dia.
+  const colunas: Coluna[] = Array.from({ length: 14 }, (_, i) => {
+    const d = addDays(inicio, i - 7);
+    const dia = WEEKDAYS[weekdayIndex(d)];
+    return { rotulo: dia.slice(0, 3), titulo: `${dia} ${formatShort(d)}`, valor: minutos[d] ?? 0, hoje: d === hoje, divisor: i === 7 };
+  });
 
   return (
-    <div>
-      <div className="flex h-28 items-end gap-2">
-        {dias.map((d, i) => (
-          <div key={d} className="flex flex-1 flex-col items-center gap-1" title={`${minutos[d] ?? 0} min`}>
-            <div className="w-full rounded-t bg-accent/70" style={{ height: `${((minutos[d] ?? 0) / max) * 100}%`, minHeight: minutos[d] ? 4 : 0 }} />
-            <span className={d === toLocalDate() ? 'text-[10px] font-bold text-accent' : 'text-[10px] text-muted'}>{WEEKDAYS[i]}</span>
-          </div>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-muted">
-        {(total / 60).toFixed(1)} h nesta semana{media !== undefined ? ` · nota média ${media}` : ''}
-      </p>
+    <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_200px]">
+      <GraficoColunas colunas={colunas} unidade="min" nomeValor="estudado" />
+      <dl className="grid grid-cols-2 content-start gap-3 text-xs md:grid-cols-1">
+        <div>
+          <dt className="text-[11px] uppercase tracking-wider text-muted">Esta semana</dt>
+          <dd className="text-2xl font-bold tabular-nums text-accent">{(total / 60).toFixed(1)} h</dd>
+          <dd className="text-[11px] text-muted">
+            semana passada: {(anterior / 60).toFixed(1)} h
+          </dd>
+        </div>
+        <div>
+          <dt className="text-[11px] uppercase tracking-wider text-muted">Nota média</dt>
+          <dd className="text-2xl font-bold tabular-nums text-fg">{media ?? '—'}</dd>
+          <dd className="text-[11px] text-muted">{notas.length ? `${notas.length} avaliação(ões) nesta semana` : 'nenhuma prova nesta semana'}</dd>
+        </div>
+      </dl>
     </div>
   );
 }
@@ -73,8 +85,12 @@ export function AbaRevisoes() {
   const { due } = useToday();
   const subjects = useStudy((s) => s.subjects);
   const go = useNav((s) => s.go);
-  if (due.length === 0) return <Empty>Tudo em dia. O que você estuda volta aqui na hora certa.</Empty>;
   return (
+    <div className="space-y-4">
+      <PrevisaoRevisoes />
+      {due.length === 0 ? (
+        <Empty>Tudo em dia. O que você estuda volta aqui na hora certa.</Empty>
+      ) : (
     <ul className="grid gap-1 sm:grid-cols-2">
       {due.map((t) => (
         <li key={t.id}>
@@ -85,5 +101,42 @@ export function AbaRevisoes() {
         </li>
       ))}
     </ul>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Quantas revisões vencem em cada dia (as próximas 2 semanas). Mostra o que vem pela frente:
+ * dia cheio de revisão = estudar coisa nova no dia anterior pesa mais. Atrasadas em âmbar.
+ */
+function PrevisaoRevisoes() {
+  const topics = useStudy((s) => s.topics);
+  const hoje = toLocalDate();
+  const estudados = topics.filter((t) => t.lastStudiedAt);
+  if (estudados.length === 0) return null;
+  const atrasadas = estudados.filter((t) => t.review.due < hoje).length;
+  const colunas: Coluna[] = [
+    { rotulo: 'atr', titulo: 'atrasadas', valor: atrasadas, atencao: true },
+    ...Array.from({ length: 14 }, (_, i) => {
+      const d = addDays(hoje, i);
+      const dia = WEEKDAYS[weekdayIndex(d)];
+      return { divisor: i === 0, rotulo: i === 0 ? 'hoje' : dia.slice(0, 3), titulo: `${i === 0 ? 'hoje' : dia} ${formatShort(d)}`, valor: estudados.filter((t) => t.review.due === d).length, hoje: i === 0 };
+    }),
+  ];
+  const semana = colunas.slice(1, 8).reduce((t, c) => t + c.valor, 0);
+  return (
+    <div>
+      <p className="mb-2 text-xs text-muted">
+        <b className="text-fg">{semana}</b> revisão(ões) nos próximos 7 dias
+        {atrasadas > 0 && (
+          <>
+            {' '}
+            · <b className="text-warn">{atrasadas} atrasada(s)</b>
+          </>
+        )}
+      </p>
+      <GraficoColunas colunas={colunas} unidade="tópico(s)" nomeValor="revisões" />
+    </div>
   );
 }
