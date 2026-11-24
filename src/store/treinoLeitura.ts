@@ -19,6 +19,14 @@ export interface CorrecaoLeitura {
   fala: string;
   /** A leitura do professor: só aparece depois da 2ª tentativa ou quando passa. */
   modelo: Record<Campo, string>;
+  /** Pergunta que ele escreveu DENTRO de um campo ("o que é distrator?"): a resposta vai no balão. */
+  duvida?: string;
+}
+
+/** Dúvida feita no meio do treino, com a resposta do professor (balão ASCII). */
+export interface Duvida {
+  p: string;
+  r?: string;
 }
 
 export interface Rodada {
@@ -38,6 +46,7 @@ export interface QuestaoAtual {
   tentativas: number;
   correcao?: CorrecaoLeitura;
   fechada?: boolean;
+  duvidas?: Duvida[];
 }
 
 export const NIVEIS: Record<number, { nome: string; como: string }> = {
@@ -56,6 +65,9 @@ interface Estado {
   corrigida: (c: CorrecaoLeitura) => void;
   fechar: () => void;
   descartar: () => void;
+  /** Guarda a pergunta (sem resposta ainda) ou completa a última com a resposta. */
+  perguntar: (p: string) => void;
+  responder: (r: string) => void;
 }
 
 export const useTreinoLeitura = create<Estado>()(
@@ -74,6 +86,13 @@ export const useTreinoLeitura = create<Estado>()(
           return { atual: { ...a, fechada: true }, rodadas: [...s.rodadas, r].slice(-40) };
         }),
       descartar: () => set({ atual: undefined }),
+      perguntar: (p) => set((s) => (s.atual ? { atual: { ...s.atual, duvidas: [...(s.atual.duvidas ?? []), { p }].slice(-8) } } : {})),
+      responder: (r) =>
+        set((s) => {
+          const d = s.atual?.duvidas;
+          if (!s.atual || !d?.length) return {};
+          return { atual: { ...s.atual, duvidas: [...d.slice(0, -1), { ...d[d.length - 1], r }] } };
+        }),
     }),
     { name: 'neural-os.treino-leitura', version: 1 },
   ),

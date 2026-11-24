@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
-import { BookOpenCheck, Check, ClipboardPaste, RotateCcw, Sparkles } from 'lucide-react';
+import { BookOpenCheck, Check, ClipboardPaste, RotateCcw, Send, Sparkles } from 'lucide-react';
 import { Pensando } from '../../components/Pensando';
 import { Badge, Button, ErrorNote, Textarea } from '../../components/ui';
 import type { Topic } from '../../domain/types';
 import { useAI } from '../../hooks/useAI';
 import { cn } from '../../lib/utils';
-import { corrigirLeitura, gerarEnunciado } from '../../services/ai/leitura';
+import { corrigirLeitura, gerarEnunciado, responderDuvida } from '../../services/ai/leitura';
 import type { TopicContext } from '../../services/ai/professor';
 import { useIALigada } from '../../store/conexoes';
 import { treinar } from '../../store/musculos';
@@ -160,12 +160,20 @@ export function TreinoLeitura({ topic, ctx }: { topic: Topic; ctx?: TopicContext
             );
           })}
 
+          {/* Dúvida no meio do treino: vai pro professor e volta num balão (Hugo, 24/11/2026: "vai pro limbo?"). */}
+          {aiOn && <CampoDuvida enunciado={atual.enunciado} respostas={atual.respostas} />}
+
           {c && (
             <div className="rounded border border-line p-2 text-sm">
               <p>
                 <b className={c.nota >= APROVA ? 'text-accent' : 'text-warn'}>Leitura {c.nota}/100.</b> {c.fala}
               </p>
               {c.tropeco !== 'nenhum' && <p className="mt-1 text-xs text-muted">Tropeço de {c.tropeco === 'leitura' ? '📖 LEITURA: estava escrito, faltou ver' : '🧠 CONTEÚDO: você leu certo, faltou a matéria pra saber o que fazer'}.</p>}
+              {c.duvida && (
+                <div className="mt-2 border-t border-line pt-2">
+                  <BalaoAscii texto={c.duvida} />
+                </div>
+              )}
               {mostrarModelo && <ModeloDoProfessor modelo={c.modelo} />}
             </div>
           )}
@@ -216,6 +224,79 @@ export function TreinoLeitura({ topic, ctx }: { topic: Topic; ctx?: TopicContext
     </div>
   );
 }
+
+/** Balão de fala em ASCII: a resposta do professor pra uma dúvida no meio do treino. */
+function BalaoAscii({ pergunta, texto }: { pergunta?: string; texto?: string }) {
+  return (
+    <div className="font-mono text-xs leading-relaxed">
+      {pergunta && (
+        <p className="text-muted">
+          <span className="text-accent">{'>'}</span> {pergunta}
+        </p>
+      )}
+      <p className="select-none text-accent" aria-hidden>
+        ╭─[ Prof. A.Ilson ]──────
+      </p>
+      <div className="flex gap-2">
+        <span className="select-none text-accent" aria-hidden>
+          │
+        </span>
+        {texto ? <p className="min-w-0 flex-1 whitespace-pre-wrap text-fg">{texto}</p> : <Pensando texto="pensando" />}
+      </div>
+      <p className="select-none text-accent" aria-hidden>
+        ╰──▸
+      </p>
+    </div>
+  );
+}
+
+/** Campo de dúvida: pergunta o que quiser no meio do treino (vocabulário, "o que é distrator?"). */
+function CampoDuvida({ enunciado, respostas }: { enunciado: string; respostas: Record<Campo, string> }) {
+  const { run, loading, error } = useAI();
+  const duvidas = useTreinoLeitura((s) => s.atual?.duvidas ?? SEM_DUVIDAS);
+  const [p, setP] = useState('');
+  const enviar = () => {
+    const pergunta = p.trim();
+    if (!pergunta || loading) return;
+    const antes = useTreinoLeitura.getState().atual?.duvidas ?? [];
+    useTreinoLeitura.getState().perguntar(pergunta);
+    setP('');
+    void run(async (signal) => {
+      const r = await responderDuvida(enunciado, respostas, pergunta, antes, signal);
+      useTreinoLeitura.getState().responder(r);
+    });
+  };
+  return (
+    <div className="space-y-2 rounded border border-dashed border-line p-2">
+      {duvidas.map((d, i) => (
+        <BalaoAscii key={i} pergunta={d.p} texto={d.r ?? (loading && i === duvidas.length - 1 ? undefined : '(sem resposta: pergunte de novo)')} />
+      ))}
+      <ErrorNote error={error} />
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          enviar();
+        }}
+      >
+        <span className="self-center font-mono text-accent" aria-hidden>
+          {'>'}
+        </span>
+        <input
+          value={p}
+          onChange={(e) => setP(e.target.value)}
+          placeholder="Dúvida? (ex.: o que é distrator?)"
+          className="min-w-0 flex-1 rounded border border-line bg-panel-2 px-2 py-1.5 font-mono text-xs text-fg placeholder:text-muted focus:border-accent focus:outline-none"
+        />
+        <Button type="submit" disabled={!p.trim() || loading}>
+          <Send size={13} /> Perguntar
+        </Button>
+      </form>
+    </div>
+  );
+}
+
+const SEM_DUVIDAS: { p: string; r?: string }[] = [];
 
 function ModeloDoProfessor({ modelo }: { modelo: Record<Campo, string> }) {
   if (!modelo.pede && !modelo.da && !modelo.comando) return null;

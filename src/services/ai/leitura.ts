@@ -58,6 +58,7 @@ Corrija SÓ a leitura, não a matéria. Regras:
 - "palavrasChave": as palavras ou expressões EXATAS do enunciado (copiadas igualzinho) que mandam no que fazer.
 - "fala": fale COM ele ("você"), 1 a 2 frases, começa pelo que ele leu bem. NUNCA diga na fala o que a questão pede nem qual é o dado certo: isso é o que ele tem que achar.
 - "errado" quando ele entendeu outra coisa (ex.: "quanto sobrou" quando a questão quer "quanto foi usado"); "quase" só quando falta um pedaço.
+- Se ele escreveu uma PERGUNTA dentro de um campo (ex.: "o que é distrator?"), responda em "duvida": 1 a 3 frases que explicam o conceito com um exemplo de OUTRA questão, sem resolver a leitura desta. Sem pergunta, omita "duvida".
 - "modelo": OBRIGATÓRIO, a SUA leitura dos 3 campos, curta (o app só mostra depois que ele tentar de novo).
 Formato JSON: {"nota":0-100,"campos":{"pede":{"veredito":"certo|quase|errado","dica":"..."},"da":{...},"comando":{...}},"palavrasChave":["..."],"tropeco":"leitura|conteudo|nenhum","fala":"...","modelo":{"pede":"...","da":"...","comando":"..."}}`,
       },
@@ -82,10 +83,45 @@ Formato JSON: {"nota":0-100,"campos":{"pede":{"veredito":"certo|quase|errado","d
         tropeco,
         fala: typeof o.fala === 'string' ? o.fala.trim().slice(0, 400) : '',
         modelo: Object.fromEntries(CAMPOS.map((c) => [c, typeof modelo[c] === 'string' ? (modelo[c] as string).trim().slice(0, 300) : ''])) as CorrecaoLeitura['modelo'],
+        ...(typeof o.duvida === 'string' && o.duvida.trim() ? { duvida: o.duvida.trim().slice(0, 600) } : {}),
       };
     },
     signal,
     // Corrigir leitura sem entregar a resposta pede o modelo mais forte (no leve, ele entregava).
+    useConexoes.getState().motores.dificil ? 'dificil' : 'professor',
+  );
+}
+
+/** Dúvida no meio do treino ("o que é distrator?"): resposta curta, sem fazer a leitura por ele. */
+export async function responderDuvida(enunciado: string, respostas: Record<Campo, string>, pergunta: string, antes: { p: string; r?: string }[], signal?: AbortSignal): Promise<string> {
+  const conversa = antes
+    .filter((d) => d.r)
+    .slice(-3)
+    .map((d) => `Aluno: ${d.p}\nVocê: ${d.r}`)
+    .join('\n');
+  return chatJSON(
+    [
+      { role: 'system', content: sistema() },
+      {
+        role: 'user',
+        content: `Ele está no treino de leitura desta questão:
+"""
+${enunciado}
+"""
+O que ele escreveu até agora: pede = ${respostas.pede || '(vazio)'}; dá = ${respostas.da || '(vazio)'}; manda = ${respostas.comando || '(vazio)'}.
+${conversa ? `Dúvidas anteriores:\n${conversa}\n` : ''}A dúvida dele agora: ${pergunta}
+
+Responda CURTO (1 a 4 frases), falando com ele ("você"), com um exemplo de OUTRA situação quando ajudar.
+Explique o conceito ou a palavra que ele perguntou. NÃO faça a leitura desta questão por ele (não diga o que ela pede, quais dados servem nem qual é o distrator); no máximo aponte onde reler.
+Formato JSON: {"resposta":"..."}`,
+      },
+    ],
+    (raw) => {
+      const r = (raw as Record<string, unknown>)?.resposta;
+      if (typeof r !== 'string' || !r.trim()) throw new Error('o professor não respondeu');
+      return r.trim().slice(0, 700);
+    },
+    signal,
     useConexoes.getState().motores.dificil ? 'dificil' : 'professor',
   );
 }
