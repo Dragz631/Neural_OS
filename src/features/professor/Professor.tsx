@@ -25,6 +25,7 @@ import { RoadmapPanel } from './RoadmapPanel';
 import { ChatProfessor } from './ChatProfessor';
 import { TermometroAula } from './TermometroAula';
 import { ProvaPanel } from './ProvaPanel';
+import { TreinoLeitura } from './TreinoLeitura';
 import { ComecarFoco } from '../../components/Foco';
 import { NovidadesNotebook } from '../../components/NovidadesNotebook';
 import { BotaoTraveiBase } from '../../components/GavetaBase';
@@ -62,6 +63,7 @@ export default function Professor() {
   const subjects = useStudy((s) => s.subjects);
   const [newTopicOpen, setNewTopicOpen] = useState(false);
   const [fechando, setFechando] = useState(false);
+  const [lendo, setLendo] = useState(false);
   /** Tópico em que ele escolheu "reler mesmo assim" (vale só pra esse tópico, nesta visita). */
   const [releu, setReleu] = useState<Id | undefined>();
   const [visao, setVisao] = useState<'aula' | 'roadmap'>('aula');
@@ -223,6 +225,19 @@ Não dá pra desfazer (faça um backup em Configurações se tiver dúvida).`;
                 {/* Mantém montado (escondido) pra revisão em andamento não se perder ao recolher. */}
                 <div className={fechando ? 'border-t border-line p-2' : 'hidden'}>
                   <RevisaoGuiada key={`revisao-${topic.id}`} topic={topic} compacto />
+                </div>
+              </div>
+              {/* Treino de interpretação: a maior dificuldade dele (24/11/2026). Ler, não resolver. */}
+              <div className="rounded border border-line bg-panel">
+                <button type="button" onClick={() => setLendo((v) => !v)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left" aria-expanded={lendo}>
+                  <span>
+                    <span className="fonte-titulo block text-[10px] uppercase tracking-[0.25em] text-accent">O que essa questão pede?</span>
+                    <span className="text-xs text-muted">Treino de interpretação: ler o enunciado sem resolver. Uns 3 min.</span>
+                  </span>
+                  <span className="text-accent">{lendo ? '−' : '+'}</span>
+                </button>
+                <div className={lendo ? 'border-t border-line p-3' : 'hidden'}>
+                  <TreinoLeitura topic={topic} ctx={ctxChat} />
                 </div>
               </div>
             </div>
