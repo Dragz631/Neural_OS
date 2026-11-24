@@ -19,6 +19,7 @@ import { rodarTarefa, useTarefa } from '../../store/tarefas';
 import { toast } from '../../store/toast';
 import { Badge, Button, ErrorNote, Panel, Textarea } from '../../components/ui';
 import { cn } from '../../lib/utils';
+import { RevelacaoProva, useRevelacaoProva } from './RevelacaoProva';
 
 // A prova do tópico (antes "Prove que entendeu"). Regras do Hugo (08/11/2026):
 // - explicar com as SUAS palavras, sem olhar: a aula, as anotações e o chat somem enquanto escreve;
@@ -101,6 +102,9 @@ export function ProvaPanel({ topic, ctx }: { topic: Topic; ctx?: TopicContext })
       st.gradeTopic(topic.id, gradeFromScore(r.score));
       st.logSession({ topicId: topic.id, minutes: 5, kind: vencida ? 'revisao' : 'explicacao', score: r.score, note: texto.slice(0, 500), avaliadoPor: 'ia', xp, lacunas: r.gaps, pontosFortes: r.strengths, correcao: r.correction });
       useRascunhos.getState().abrirProva(undefined);
+      // A correção abre por cima da tela, com o professor falando (Hugo, 24/11/2026).
+      const feita = useStudy.getState().sessions.at(-1);
+      if (feita?.topicId === topic.id) useRevelacaoProva.getState().mostrar(topic.id, feita);
       // Músculos: explicar do seu jeito é abstração; corrigir o Zé é julgamento; revisão vencida é memória.
       treinar('abstracao', 2);
       if (ensinar) treinar('julgamento', 1);
@@ -137,6 +141,7 @@ export function ProvaPanel({ topic, ctx }: { topic: Topic; ctx?: TopicContext })
 
   return (
     <Panel title={titulo}>
+      <RevelacaoProva topicId={topic.id} onRever={reverFaltou} />
       {!aberta && !rodando && (
         <div className="space-y-3">
           <p className="text-xs leading-relaxed text-muted">
