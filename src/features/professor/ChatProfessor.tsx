@@ -32,7 +32,7 @@ const ATALHOS: { tipo: string; rotulo: string; pedido: string }[] = [
   { tipo: 'mais-facil', rotulo: 'Mais fácil', pedido: 'Explica essa parte de um jeito mais fácil, como se eu nunca tivesse visto.' },
   { tipo: 'desenho', rotulo: 'Desenha isso', pedido: 'Desenha isso pra mim, com o diagrama que mais ajuda a enxergar.' },
   { tipo: 'exemplo', rotulo: 'Um exemplo', pedido: 'Me dá um exemplo concreto do dia a dia.' },
-  { tipo: 'analogia', rotulo: 'Analogia + emoji', pedido: 'Explica com uma analogia e uns emojis pra eu enxergar.' },
+  { tipo: 'analogia', rotulo: 'Analogia + emoji', pedido: 'Explica com uma analogia do dia a dia, peça com peça, com emojis e uma tabela ou setas pra eu enxergar.' },
   { tipo: 'resumo', rotulo: 'Resume em 1 frase', pedido: 'Resume em uma frase só.' },
   { tipo: 'discordo', rotulo: 'Discordo', pedido: 'Discordo disso. Me convence com um argumento ou um exemplo, ou admite se estiver errado.' },
 ];

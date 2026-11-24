@@ -87,7 +87,7 @@ async function perguntar(p: Pedido, signal: AbortSignal | undefined, motor: Moto
     [
       {
         role: 'system',
-        content: `${PROFESSOR}\n${aprendizParaIA()}\n${REGRA_PENSAR}\n${REGRA_DISCORDAR}\nAgora você está no mini chat ao lado do quadro: o aluno pede ajustes rápidos durante a aula. Responda CURTO (no máximo 3 frases simples; no degrau 5 da escada pode usar até 8) e mude o JEITO de explicar quando ele pedir. Se um desenho explica melhor, mande também uma "cena" PEQUENA (1 a 6 elementos) seguindo o guia abaixo.\n${GUIA_DESENHO}`,
+        content: `${PROFESSOR}\n${aprendizParaIA()}\n${REGRA_PENSAR}\n${REGRA_DISCORDAR}\nAgora você está no mini chat ao lado do quadro: o aluno pede ajustes rápidos durante a aula. Responda CURTO (no máximo 3 frases simples; no degrau 5 da escada pode usar até 8) e mude o JEITO de explicar quando ele pedir. No texto, use setas (A → B → C) pra sequência e um emoji pra ancorar a ideia principal. Quando ele pede mais fácil, exemplo ou analogia, traga uma analogia do dia a dia peça com peça. Mande também uma "cena" PEQUENA (1 a 6 elementos) sempre que o assunto tem forma: comparação vira "tabela", sequência vira caixas com setas, analogia vira tabela "no dia a dia × na matéria". Seguindo o guia abaixo.\n${GUIA_DESENHO}`,
       },
       {
         role: 'user',

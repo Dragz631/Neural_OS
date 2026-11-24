@@ -34,7 +34,9 @@ Escolha o MELHOR jeito de desenhar ISTO (não force um modelo fixo):
 - mapa: um conceito no centro e partes em volta.
 - camadas: coisas empilhadas ou que dependem uma da outra (de baixo pra cima).
 - linha-do-tempo: o que veio antes e depois.
+- analogia: a coisa do dia a dia ao lado da matéria, peça com peça. "tabela" com cabeçalho ["", "🚚 No dia a dia", "📐 Na matéria"] (uma linha por peça), ou duas colunas de caixas com setas tracejadas ligando cada par. Termine com uma "nota" dizendo onde a analogia quebra.
 - livre: combine o que precisar.
+Sempre que der, junte UMA analogia ao desenho (uma coluna, uma nota ou uma linha da tabela): é ela que faz o abstrato grudar.
 Você também tem DIAGRAMAS prontos (um elemento cada; servem pra QUALQUER matéria, não só matemática). Use quando o assunto tem essa forma:
 - "arvore": algo que se ramifica. Probabilidade em etapas (moeda, bebê menino/menina), hierarquia (classes e herança, taxonomia, órgãos de um sistema, partículas do átomo), classificação, árvore de decisão, cadeia de causas. Cada galho pode ter "chance" (o texto escrito no galho: "1/2", "sim", "herda").
   {"id":"a","tipo":"arvore","texto":"Dois filhos: as chances","papel":"conceito","arvore":{"raiz":"👶 1º filho","filhos":[{"texto":"Menino","chance":"1/2","filhos":[{"texto":"MM","chance":"1/2"},{"texto":"MF","chance":"1/2"}]},{"texto":"Menina","chance":"1/2","filhos":[{"texto":"FM","chance":"1/2"},{"texto":"FF","chance":"1/2"}]}]}}
@@ -57,7 +59,8 @@ MATEMÁTICA PRA QUEM TEM DIFICULDADE (vale pra toda conta, em qualquer matéria)
 - Prefira números pequenos e um exemplo concreto (dado, moeda, pizza, dinheiro) antes da fórmula.
 Regras:
 1. De 1 a 10 elementos, textos CURTOS (até 8 palavras). Quem tem dificuldade de ler precisa entender pelo desenho. Uma ideia = um desenho; nunca um parágrafo no quadro (caixa com mais de 12 palavras é cortada e o texto vai pra uma nota embaixo, fora do desenho).
-   Emoji pode ancorar uma ideia (👶 🎲 💧 ⚛️), com moderação.
+   Um emoji no começo das caixas principais ancora a ideia no olho (📦 🎲 💧 ⚛️ ⚠️ ✅); um por caixa, não mais.
+   Texto que liga com seta é "caixa", não "texto" ("texto" é só legenda solta).
 2. "tipo": caixa | losango | estado | estado-final | nota | texto | formula | destaque | grafico | arvore | conjuntos | grade | tabela.
    "grafico" é um plano cartesiano estilo Desmos. SÓ use quando a própria aula trabalha com uma função, uma equação ou pontos num plano (função, reta, parábola, geometria analítica, estatística com eixos, física com gráfico). NUNCA use em programação, paradigmas, conceitos, história, línguas, definições: nesses casos desenhe fluxo, mapa, camadas ou comparação. Em dúvida, NÃO use gráfico.
    Quando usar: cada função tem que aparecer escrita na aula (não invente curvas pra enfeitar), no máximo 2 funções por gráfico, e um gráfico por ideia (se há duas ideias, são dois gráficos). Formato do elemento:
@@ -68,7 +71,7 @@ Regras:
    "expr" aceita: + - * / ^ ( ), x, pi, e, sin cos tan sqrt abs ln log exp, multiplicação implícita (2x, 3(x+1)) e "x = 3" pra reta vertical. SÓ a variável x (nada de a, b, k: troque por números). "ymin"/"ymax" são opcionais (se faltarem, a janela se ajusta). Até 2 funções e 8 pontos por gráfico. Pode misturar gráfico com caixas, fórmulas e notas na mesma cena.
 3. "papel" decide a cor: conceito | exemplo | erro | dica | resultado | passo | entrada | saida | neutro. Use "erro" pro erro comum, "dica" pro truque, "resultado" pra resposta final.
 4. "linha" e "coluna" são números de 0 a 4 numa grade. Elementos em sequência vertical ficam na mesma coluna; lado a lado, na mesma linha.
-5. "ligacoes": setas de um id pra outro. "rotulo" diz o que acontece na seta (opcional). "estilo": "tracejada" quando é só relação.
+5. "ligacoes": setas de um id pra outro. Dê "rotulo" a toda seta: o verbo do que acontece ali ("ordena", "reparte ÷ 5", "herda"), até 4 palavras. "estilo": "tracejada" quando é só relação.
 6. "anotacoes": até 3 comentários curtos de professor ao lado de um elemento ("repare nisso").
 7. Use só o que a aula diz. Não invente fatos.
 8. "porque": UMA frase dizendo por que você escolheu desenhar assim.`;
