@@ -11,6 +11,10 @@ interface SelecaoState {
   ids: string[];
   definir: (boardId: string, texto: string, ids?: string[]) => void;
   limpar: () => void;
+  /** "Mostrar no quadro" (vindo do chat): o quadro vai até esses elementos e seleciona. */
+  irPara?: { boardId: string; ids: string[]; sumiu?: () => void };
+  mostrar: (boardId: string, ids: string[], sumiu?: () => void) => void;
+  feito: () => void;
 }
 
 export const useSelecaoQuadro = create<SelecaoState>()((set) => ({
@@ -18,4 +22,6 @@ export const useSelecaoQuadro = create<SelecaoState>()((set) => ({
   ids: [],
   definir: (boardId, texto, ids = []) => set({ boardId, texto, ids }),
   limpar: () => set({ boardId: undefined, texto: '', ids: [] }),
+  mostrar: (boardId, ids, sumiu) => set({ irPara: { boardId, ids, sumiu } }),
+  feito: () => set({ irPara: undefined }),
 }));

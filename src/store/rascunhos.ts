@@ -32,6 +32,8 @@ export interface MensagemChat {
   sobre?: string;
   /** Os elementos dessa parte (aluno) / o desenho que esta resposta pode trocar (professor). */
   sobreIds?: string[];
+  /** O desenho desta resposta que foi pro quadro (ids lá): o chat mostra "está no quadro". */
+  noQuadro?: string[];
   em: string;
 }
 
@@ -66,11 +68,13 @@ interface RascunhosState {
   /** Onde a janelinha do chat está (e se está presa na lateral). */
   chatJanela: JanelaChat;
   /** Desenho que a pessoa mandou pôr no quadro do professor (vai ao lado, uma vez). */
-  paraQuadro: Record<Id, { chave: string; titulo: string; cena: Cena; substituir?: string[] }>;
+  paraQuadro: Record<Id, { chave: string; titulo: string; cena: Cena; substituir?: string[]; msgEm?: string }>;
   falarNoChat: (topicId: Id, m: MensagemChat) => void;
   limparChat: (topicId: Id) => void;
   moverChat: (j: Partial<JanelaChat>) => void;
-  porNoQuadro: (topicId: Id, titulo: string, cena: Cena, substituir?: string[]) => void;
+  porNoQuadro: (topicId: Id, titulo: string, cena: Cena, substituir?: string[], msgEm?: string) => void;
+  /** Liga a mensagem do chat ao desenho dela no quadro (ou desliga, se o desenho sumiu). */
+  marcarNoQuadro: (topicId: Id, msgEm: string, ids?: string[]) => void;
   /** Termômetro da aula: em cada parte do desenho, 🙂 (entendi) ou 😕 (não entrou). Zera quando a aula muda. */
   termometro: Record<Id, { aula: string; marcas: Record<string, Marca> }>;
   marcarParte: (topicId: Id, aula: string, parte: string, marca: Marca | undefined) => void;
@@ -106,7 +110,9 @@ export const useRascunhos = create<RascunhosState>()(
           return { chat };
         }),
       moverChat: (j) => set((s) => ({ chatJanela: { ...s.chatJanela, ...j } })),
-      porNoQuadro: (topicId, titulo, cena, substituir) => set((s) => ({ paraQuadro: { ...s.paraQuadro, [topicId]: { chave: `chat:${Date.now()}`, titulo, cena, substituir } } })),
+      porNoQuadro: (topicId, titulo, cena, substituir, msgEm) => set((s) => ({ paraQuadro: { ...s.paraQuadro, [topicId]: { chave: `chat:${Date.now()}`, titulo, cena, substituir, msgEm } } })),
+      marcarNoQuadro: (topicId, msgEm, ids) =>
+        set((s) => ({ chat: { ...s.chat, [topicId]: (s.chat[topicId] ?? []).map((m) => (m.em === msgEm && m.de === 'prof' ? { ...m, noQuadro: ids?.length ? ids : undefined } : m)) } })),
       termometro: {},
       marcarParte: (topicId, aula, parte, marca) =>
         set((s) => {

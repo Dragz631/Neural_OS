@@ -79,6 +79,12 @@ function diarioDoAluno(topic: TopicContext['topic']): string {
 async function perguntar(p: Pedido, signal: AbortSignal | undefined, motor: Motor): Promise<RespostaChat> {
   const { topic, subject } = p.ctx;
   const slides = slidesDoTopico(p.ctx).slice(0, 2500);
+  // Desenhos desta conversa que já estão no quadro: o professor aponta pra eles em vez de repetir.
+  const jaNoQuadro = p.historico
+    .filter((m) => m.de === 'prof' && m.noQuadro?.length && m.cena)
+    .map((m) => `- "${(m.cena!.elementos.find((e) => e.tipo !== 'nota' && e.tipo !== 'texto')?.texto ?? m.cena!.elementos[0]?.texto ?? '').slice(0, 60)}" (${m.cena!.estilo})`)
+    .slice(-6)
+    .join('\n');
   const conversa = p.historico
     .slice(-6)
     .map((m) => `${m.de === 'aluno' ? 'Aluno' : 'Você'}: ${m.texto}`)
@@ -87,12 +93,12 @@ async function perguntar(p: Pedido, signal: AbortSignal | undefined, motor: Moto
     [
       {
         role: 'system',
-        content: `${PROFESSOR}\n${aprendizParaIA()}\n${REGRA_PENSAR}\n${REGRA_DISCORDAR}\nAgora você está no mini chat ao lado do quadro: o aluno pede ajustes rápidos durante a aula. Responda CURTO (no máximo 3 frases simples; no degrau 5 da escada pode usar até 8) e mude o JEITO de explicar quando ele pedir. No texto, use setas (A → B → C) pra sequência e um emoji pra ancorar a ideia principal. Quando ele pede mais fácil, exemplo ou analogia, traga uma analogia do dia a dia peça com peça. Mande também uma "cena" PEQUENA (1 a 6 elementos) sempre que o assunto tem forma: comparação vira "tabela", sequência vira caixas com setas, analogia vira tabela "no dia a dia × na matéria". Seguindo o guia abaixo.\n${GUIA_DESENHO}`,
+        content: `${PROFESSOR}\n${aprendizParaIA()}\n${REGRA_PENSAR}\n${REGRA_DISCORDAR}\nAgora você está no mini chat ao lado do quadro: o aluno pede ajustes rápidos durante a aula. SE O QUE ELE PERGUNTA JÁ ESTÁ NO QUADRO (na aula ou num desenho que ele já pôs), aponte com 📌: "📌 Isso já está no quadro, no desenho 'X': olha a caixa Y". Não refaça o mesmo desenho; só mande cena nova se for um jeito DIFERENTE de mostrar. Responda CURTO (no máximo 3 frases simples; no degrau 5 da escada pode usar até 8) e mude o JEITO de explicar quando ele pedir. No texto, use setas (A → B → C) pra sequência e um emoji pra ancorar a ideia principal. Quando ele pede mais fácil, exemplo ou analogia, traga uma analogia do dia a dia peça com peça. Mande também uma "cena" PEQUENA (1 a 6 elementos) sempre que o assunto tem forma: comparação vira "tabela", sequência vira caixas com setas, analogia vira tabela "no dia a dia × na matéria". Seguindo o guia abaixo.\n${GUIA_DESENHO}`,
       },
       {
         role: 'user',
         content: `Matéria: ${subject?.name ?? 'não informada'}. Tópico: ${topic.title}.
-${p.aula ? `O que está no quadro (a aula):\n"""\n${p.aula.explanation.slice(0, 3000)}\nPontos-chave: ${p.aula.keyPoints.join('; ')}\n"""\n` : ''}${slides ? `${slides}\n` : ''}${diarioDoAluno(topic)}${p.sobre ? `O aluno selecionou ESTA parte do quadro e está falando dela:\n"""\n${p.sobre.slice(0, 1500)}\n"""\n` : ''}${conversa ? `Conversa até agora:\n${conversa}\n` : ''}${p.escada ? `${blocoEscada(p.escada)}\n` : ''}Pedido do aluno: ${p.pergunta}
+${p.aula ? `O que está no quadro (a aula):\n"""\n${p.aula.explanation.slice(0, 3000)}\nPontos-chave: ${p.aula.keyPoints.join('; ')}\n"""\n` : ''}${slides ? `${slides}\n` : ''}${diarioDoAluno(topic)}${p.sobre ? `O aluno selecionou ESTA parte do quadro e está falando dela:\n"""\n${p.sobre.slice(0, 1500)}\n"""\n` : ''}${jaNoQuadro ? `Desenhos que você mandou e ele JÁ PÔS no quadro:\n${jaNoQuadro}\n` : ''}${conversa ? `Conversa até agora:\n${conversa}\n` : ''}${p.escada ? `${blocoEscada(p.escada)}\n` : ''}Pedido do aluno: ${p.pergunta}
 Formato JSON: {"texto":"resposta curta","cena": {opcional, mesmo formato do quadro: "estilo","porque","elementos","ligacoes","anotacoes"}}
 Se pedirem desenho, a "cena" é obrigatória. Se não precisa de desenho, omita "cena".`,
       },

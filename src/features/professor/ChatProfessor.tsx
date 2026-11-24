@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, BookPlus, MessageCircle, NotebookPen, PanelRightClose, Send, Shapes, Trash2, X } from 'lucide-react';
+import { BookOpen, BookPlus, LocateFixed, MessageCircle, NotebookPen, PanelRightClose, Send, Shapes, Trash2, X } from 'lucide-react';
 import { guardarNasAnotacoes, porNaAula } from '../../store/aulaJunto';
 import { treinar } from '../../store/musculos';
 import { desistir, NOME_DEGRAU, novaEscada, pedeResposta, podeLiberar, subir, TENTATIVAS_PRA_LIBERAR, type Escada } from '../../domain/ajuda';
@@ -257,15 +257,36 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
           </p>
         )}
         {msgs.map((m, i) => (
-          <div key={i} onCopy={m.de === 'prof' ? aoCopiar : undefined} className={cn('max-w-[92%] rounded px-2.5 py-1.5', m.de === 'aluno' ? 'ml-auto bg-accent/15 text-fg' : 'bg-panel-2 text-fg')}>
+          <div key={i} onCopy={m.de === 'prof' ? aoCopiar : undefined} className={cn('max-w-[92%] rounded px-2.5 py-1.5', m.de === 'aluno' ? 'ml-auto bg-accent/15 text-fg' : 'bg-panel-2 text-fg', m.noQuadro && 'border-l-2 border-accent')}>
             {m.sobre && <p className="mb-1 line-clamp-2 border-l-2 border-accent/60 pl-1.5 text-[10px] text-muted">sobre: {m.sobre}</p>}
             <p className="whitespace-pre-wrap leading-snug">{m.texto}</p>
-            {m.cena && (
+            {/* O desenho desta resposta já foi pro quadro: aponta onde, em vez de pôr de novo (Hugo, 24/11/2026). */}
+            {m.cena && m.noQuadro && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-accent">📌 Está no quadro</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!quadroId) return;
+                    useSelecaoQuadro.getState().mostrar(quadroId, m.noQuadro!, () => {
+                      useRascunhos.getState().marcarNoQuadro(topic.id, m.em, undefined);
+                      toast({ title: 'Esse desenho saiu do quadro', description: 'Ele foi apagado. Dá pra pôr de novo pelo botão da mensagem.' });
+                    });
+                    if (celular) mudar({ chatAberto: false });
+                  }}
+                  className="flex items-center gap-1 rounded border border-accent bg-accent/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-accent hover:bg-accent/20"
+                  title="Leva o quadro até este desenho e deixa ele selecionado"
+                >
+                  <LocateFixed size={12} /> Mostrar no quadro
+                </button>
+              </div>
+            )}
+            {m.cena && !m.noQuadro && (
               <div className="mt-1.5 flex flex-wrap gap-1">
                 {m.de === 'prof' && !!m.sobreIds?.length && (
                   <button
                     type="button"
-                    onClick={() => useRascunhos.getState().porNoQuadro(topic.id, tituloDoDesenho(m), m.cena!, m.sobreIds)}
+                    onClick={() => useRascunhos.getState().porNoQuadro(topic.id, tituloDoDesenho(m), m.cena!, m.sobreIds, m.de === 'prof' ? m.em : undefined)}
                     className="flex items-center gap-1 rounded border border-accent bg-accent/10 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-accent hover:bg-accent/20"
                     title="Apaga a parte que você tinha selecionado e põe este desenho no lugar (Ctrl+Z no quadro desfaz)"
                   >
@@ -274,7 +295,7 @@ export function ChatProfessor({ topic, ctx }: { topic: Topic; ctx?: TopicContext
                 )}
                 <button
                   type="button"
-                  onClick={() => useRascunhos.getState().porNoQuadro(topic.id, tituloDoDesenho(m), m.cena!)}
+                  onClick={() => useRascunhos.getState().porNoQuadro(topic.id, tituloDoDesenho(m), m.cena!, undefined, m.de === 'prof' ? m.em : undefined)}
                   className="flex items-center gap-1 rounded border border-accent/60 px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-accent hover:bg-accent/10"
                 >
                   <Shapes size={12} /> {m.sobreIds?.length ? 'Pôr ao lado' : 'Pôr no quadro'} ({m.cena.elementos.length} {m.cena.elementos.length === 1 ? 'desenho' : 'peças'})

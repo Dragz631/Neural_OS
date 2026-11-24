@@ -246,6 +246,8 @@ export interface DesenhoNovo {
   criar: () => readonly ExcalidrawElement[];
   /** Ids do desenho velho que este substitui: some o velho e o novo entra no lugar dele. */
   substituir?: string[];
+  /** Avisa os ids que entraram (o chat marca a mensagem como "está no quadro"). */
+  aoCriar?: (ids: string[]) => void;
 }
 
 export function Board({ boardId, name, topicId, desenho }: { boardId: string; name: string; topicId?: string; desenho?: DesenhoNovo }) {
@@ -337,11 +339,31 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
       }
       api.updateScene({ elements: [...base, ...novos], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
       requestAnimationFrame(() => api.setViewport({ target: novos, fit: 'scale-down', offsets: { ui: true } }));
+      desenho.aoCriar?.(novos.map((el) => el.id));
     });
     return () => {
       vivo = false;
     };
   }, [api, initialData, boardId, desenho]);
+
+  // "Mostrar no quadro" (do chat): vai até o desenho daquela resposta e deixa ele selecionado.
+  const irPara = useSelecaoQuadro((s) => (s.irPara?.boardId === boardId ? s.irPara : undefined));
+  useEffect(() => {
+    if (!api || !irPara) return;
+    let vivo = true;
+    void initialData.then(() => {
+      if (!vivo) return;
+      useSelecaoQuadro.getState().feito();
+      const ids = new Set(irPara.ids);
+      const alvo = api.getSceneElements().filter((el) => ids.has(el.id));
+      if (!alvo.length) return irPara.sumiu?.();
+      api.updateScene({ appState: { selectedElementIds: Object.fromEntries(alvo.map((el) => [el.id, true])) } });
+      requestAnimationFrame(() => api.setViewport({ target: alvo, fit: 'scale-down', offsets: { ui: true } }));
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [api, initialData, irPara]);
 
   // Fechou/recarregou a página com algo pendente: manda pro cofre na saída.
   useEffect(() => {
