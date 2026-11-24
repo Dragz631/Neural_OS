@@ -12,7 +12,7 @@ export interface Mensagem {
   content: string;
 }
 
-/** `troca` = vale a pena tentar o próximo motor (fora do ar, cota, 5xx, demora). */
+/** `troca` = vale a pena tentar o próximo motor (fora do ar, cota, 5xx, demora, modelo aposentado = 410). */
 export class ErroConexao extends Error {
   troca: boolean;
   constructor(msg: string, troca: boolean) {
@@ -41,7 +41,7 @@ async function chamarOpenAI(c: Conexao, chave: string | undefined, mensagens: Me
   });
   if (!res.ok) {
     const detalhe = (await res.text().catch(() => '')).slice(0, 200);
-    throw new ErroConexao(`${c.nome} respondeu ${res.status}. ${detalhe}`, res.status === 429 || res.status >= 500 || res.status === 404);
+    throw new ErroConexao(`${c.nome} respondeu ${res.status}. ${detalhe}`, res.status === 429 || res.status >= 500 || res.status === 404 || res.status === 410);
   }
   const data = (await res.json()) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
   const texto: unknown = data?.choices?.[0]?.message?.content;
