@@ -6,6 +6,7 @@ import { fontesDoTopico } from '../../domain/importacao';
 import { conferirCitacoes, lerCitacoes } from '../../domain/citacoes';
 import { asScore, asString, asStrings, chatJSON, type ChatMessage } from './client';
 import { PROFESSOR } from './persona';
+import type { Motor } from '../../domain/conexoes';
 
 // ─── Prof. A.Ilson ───────────────────────────────────────────────────────────
 // Todas as conversas com a IA passam por aqui. Cada pedido leva o SEU contexto:
@@ -86,7 +87,7 @@ O chute mostra COMO ele pensa e de onde partir: use as palavras e a ideia dele c
 Comece a explicação respondendo o chute, com carinho e sem julgamento: o que ele já acertou (diga!) e o que não é bem assim, e por quê. Se o chute mostrar uma ideia errada comum, desmonte ela com um exemplo. Se ele já sabe bastante, não repita o básico: avance. Depois siga a aula a partir dali.\n`;
 }
 
-export async function generateLesson(ctx: TopicContext, signal?: AbortSignal, reescrita?: PedidoReescrita, chute?: string, comoChegou?: string): Promise<Lesson> {
+export async function generateLesson(ctx: TopicContext, signal?: AbortSignal, reescrita?: PedidoReescrita, chute?: string, comoChegou?: string, motor?: Motor): Promise<Lesson> {
   const slides = slidesDoTopico(ctx);
   return chatJSON(
     [
@@ -133,6 +134,7 @@ De 1 a 4 citações. O app vai procurar cada trecho no slide de verdade: só cit
       };
     },
     signal,
+    motor,
   );
 }
 

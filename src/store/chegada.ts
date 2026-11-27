@@ -13,7 +13,7 @@ export interface Hoje {
   chegada: Chegada;
   plano: PlanoDaChegada;
   topicId?: Id;
-  motivo?: 'revisao' | 'trilha' | 'target';
+  motivo?: 'revisao' | 'trilha' | 'target' | 'resgate';
   porque?: string;
   em: string;
 }

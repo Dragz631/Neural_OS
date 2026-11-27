@@ -7,6 +7,8 @@ import type { Id, Topic } from '../domain/types';
 import type { TopicContext } from '../services/ai/professor';
 import { useRoadmaps } from '../store/roadmaps';
 import { useStudy } from '../store/study';
+import { resgateAtivo } from '../store/resgate';
+import { proximoBloco } from '../domain/resgate';
 
 // O que estudar AGORA, sem o aluno escolher (Hugo, 14/11/2026: "perco muito tempo escolhendo").
 // 1) revisão vencida (lembrar antes que esqueça); 2) o próximo item liberado e ainda não provado
@@ -14,7 +16,7 @@ import { useStudy } from '../store/study';
 
 export interface Escolha {
   topicId: Id;
-  motivo: 'revisao' | 'trilha' | 'target';
+  motivo: 'revisao' | 'trilha' | 'target' | 'resgate';
   /** Uma frase pro card: por que é isso hoje. */
   porque: string;
 }
@@ -22,6 +24,13 @@ export interface Escolha {
 export function oQueEstudarAgora(): Escolha | undefined {
   const st = useStudy.getState();
   const hoje = toLocalDate();
+  // Véspera de prova: o próximo bloco do resgate passa na frente de tudo.
+  const r = resgateAtivo();
+  const i = r ? proximoBloco(r) : undefined;
+  const bloco = r && i !== undefined ? r.plano.blocos[i] : undefined;
+  if (r && bloco?.topicId && st.topics.some((t) => t.id === bloco.topicId)) {
+    return { topicId: bloco.topicId, motivo: 'resgate', porque: `Prova amanhã: bloco ${i! + 1} de ${r.plano.blocos.length} do resgate. Objetivo: ${bloco.saberFazer}` };
+  }
   const vencida = st.topics
     .filter((t) => t.lastStudiedAt && t.lesson && isDue(t.review, hoje))
     .sort((a, b) => a.review.due.localeCompare(b.review.due))[0];

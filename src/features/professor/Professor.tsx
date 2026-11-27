@@ -26,6 +26,7 @@ import { ChatProfessor } from './ChatProfessor';
 import { TermometroAula } from './TermometroAula';
 import { ProvaPanel } from './ProvaPanel';
 import { TreinoLeitura } from './TreinoLeitura';
+import { FaixaResgate } from './FaixaResgate';
 import { ComecarFoco } from '../../components/Foco';
 import { NovidadesNotebook } from '../../components/NovidadesNotebook';
 import { BotaoTraveiBase } from '../../components/GavetaBase';
@@ -190,6 +191,7 @@ Não dá pra desfazer (faça um backup em Configurações se tiver dúvida).`;
         )}
       </Panel>
 
+      {topic && <FaixaResgate topicId={topic.id} />}
       <NovidadesNotebook subjectId={materia?.id} />
 
       {visao === 'roadmap' ? (

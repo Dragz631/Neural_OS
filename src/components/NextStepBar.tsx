@@ -1,12 +1,19 @@
 import { ArrowRight, BatteryLow, Compass } from 'lucide-react';
 import { useNextStep } from '../hooks/useNextStep';
 import { useNav } from '../store/nav';
+import { comecarBloco } from '../lib/resgate';
+import { useResgate } from '../store/resgate';
 
 /** Barra fixa com UMA ação pra fazer agora. É o coração do Neural-OS. */
 export function NextStepBar({ variant = 'bar' }: { variant?: 'bar' | 'hero' }) {
-  const { step, tired } = useNextStep();
+  const { step, tired, resgate } = useNextStep();
   const go = useNav((s) => s.go);
-  const fazer = () => go(step.action, step.topicId);
+  // Bloco do resgate: abre já preparando a aula de véspera (não só a aba).
+  const fazer = () => {
+    const r = resgate && useResgate.getState().porEntrega[resgate.entregaId];
+    if (r && resgate) comecarBloco(r, resgate.bloco);
+    else go(step.action, step.topicId);
+  };
 
   if (variant === 'hero') {
     return (

@@ -7,6 +7,7 @@ import { chegadaParaIA } from './chegada';
 import { domingoParaIA } from './domingo';
 import { traveiParaIA } from './cartas';
 import { leituraParaIA } from './treinoLeitura';
+import { resgateParaIA } from './resgate';
 import { perfilExternoParaIA } from '../lib/perfilExterno';
 import { derivarPerfil, descreverPerfil, ENTREVISTA, normalizarRespostas, PERFIL_PADRAO, type IdPergunta, type PerfilAprendiz, type Respostas } from '../domain/aprendiz';
 
@@ -140,5 +141,5 @@ export const aprendizParaIA = () => {
   const comportamento = pedidos.length
     ? `O que ele já pediu ao professor nas aulas (comportamento do aluno, NÃO é matéria): ${pedidos.join(', ')}. Ensine já do jeito que ele mais pede (ex.: se pede muito desenho ou "mais fácil", comece desenhando e mais simples).`
     : '';
-  return [base, perfilExternoParaIA(), comportamento, memoriasParaIA(), basesParaIA(), focoParaIA(), musculosParaIA(), chegadaParaIA(), domingoParaIA(), traveiParaIA(), leituraParaIA()].filter(Boolean).join('\n').trim();
+  return [base, perfilExternoParaIA(), comportamento, memoriasParaIA(), basesParaIA(), focoParaIA(), musculosParaIA(), chegadaParaIA(), domingoParaIA(), traveiParaIA(), leituraParaIA(), resgateParaIA()].filter(Boolean).join('\n').trim();
 };
