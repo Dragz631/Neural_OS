@@ -290,7 +290,10 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
         // Traço, fonte e cantos já saem no estilo do tema.
         const appState = { viewBackgroundColor: 'transparent', currentItemStrokeColor: p.texto, currentItemFontFamily: p.fonte, currentItemRoughness: 0, currentItemRoundness: p.arredondado ? ('round' as const) : ('sharp' as const) };
         if (roadmap) return { elements: roadmapParaElementos(roadmap), appState, scrollToContent: true, mapaNovo: true };
-        return mapa ? { elements: mapaParaElementos(mapa), appState, scrollToContent: true, mapaNovo: true } : { elements: [], appState };
+        if (mapa) return { elements: mapaParaElementos(mapa), appState, scrollToContent: true, mapaNovo: true };
+        // Quadro novo em branco: abrir não é "mexer" (não grava nem faz touch à toa).
+        cenaGravada.current = assinaturaCena([], {});
+        return { elements: [], appState };
       }),
     [boardId],
   );

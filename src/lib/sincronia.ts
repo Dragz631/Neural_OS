@@ -64,6 +64,14 @@ function aparelho(): string {
   return id;
 }
 
+/**
+ * Quem gravou, pro aviso (SSE) não voltar pra quem mandou. Tem que ser POR ABA: o id do aparelho
+ * fica no localStorage, então duas abas do mesmo navegador tinham o mesmo id. A aba B ignorava o
+ * aviso da A como "eco", ficava com a versão velha, e a próxima gravação dela levava 409 e sumia (27/11).
+ */
+const ABA = Math.random().toString(36).slice(2, 8);
+const quem = () => `${aparelho()}#${ABA}`;
+
 const salvarVersoes = () => gravar(CHAVE_VERSOES, JSON.stringify(versoes));
 
 /** JSON com as chaves em ordem: dois aparelhos podem escrever o mesmo estado em ordem diferente. */
@@ -116,7 +124,7 @@ async function enviarAgora(nome: string, valor: string, c: string, tentativa: nu
     const r = await fetch(`/api/dados/${encodeURIComponent(nome)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ valor, base: versoes[nome] ?? -1, aparelho: aparelho() }),
+      body: JSON.stringify({ valor, base: versoes[nome] ?? -1, aparelho: quem() }),
     });
     const j = (await r.json().catch(() => ({}))) as { versao?: number; valor?: string };
     if (r.ok && typeof j.versao === 'number') {
@@ -126,6 +134,8 @@ async function enviarAgora(nome: string, valor: string, c: string, tentativa: nu
       mudarEstado('ok');
     } else if (r.status === 409 && typeof j.valor === 'string' && typeof j.versao === 'number') {
       // Outro aparelho gravou antes (ex.: este celular acordou com dados velhos): vale o do servidor.
+      // Mas guarda a cópia daqui antes (nunca apaga sem guardar, igual à abertura).
+      gravar(`neural-os-sync.antes.${nome}`, valor);
       await aplicarRemoto(nome, j.valor, j.versao);
     }
   } catch {
@@ -148,7 +158,7 @@ function enviarPendentesAoSair() {
     agendados.delete(nome);
     const valor = ler(nome);
     if (valor === null || canonico(valor) === conhecido[nome]) continue;
-    const body = JSON.stringify({ valor, base: versoes[nome] ?? -1, aparelho: aparelho() });
+    const body = JSON.stringify({ valor, base: versoes[nome] ?? -1, aparelho: quem() });
     // keepalive tem limite de ~64 KB; se passar, fica no navegador e sobe na próxima abertura.
     if (body.length > 60_000) continue;
     try {
@@ -247,7 +257,7 @@ function ouvirMudancas() {
   fonte.onmessage = (ev) => {
     try {
       const { nome, versao, por } = JSON.parse(ev.data) as { nome: string; versao: number; por: string };
-      if (por === aparelho() || !sincroniza(nome) || versao <= (versoes[nome] ?? 0)) return;
+      if (por === quem() || !sincroniza(nome) || versao <= (versoes[nome] ?? 0)) return;
       void fetch(`/api/dados/${encodeURIComponent(nome)}`, { cache: 'no-store' })
         .then((r) => (r.ok ? r.json() : undefined))
         .then((j?: { valor: string; versao: number }) => j && aplicarRemoto(nome, j.valor, j.versao));
