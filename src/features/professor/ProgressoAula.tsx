@@ -24,7 +24,7 @@ interface Passo {
   marcar?: () => void;
 }
 
-export function ProgressoAula({ topic, lesson, ctx }: { topic: Topic; lesson: Lesson; ctx: TopicContext }) {
+export function ProgressoAula({ topic, lesson, ctx, segurar }: { topic: Topic; lesson: Lesson; ctx: TopicContext; segurar?: boolean }) {
   const setLesson = useStudy((s) => s.setLesson);
   const updateTopic = useStudy((s) => s.updateTopic);
   const aiOn = useIALigada();
@@ -99,7 +99,7 @@ export function ProgressoAula({ topic, lesson, ctx }: { topic: Topic; lesson: Le
         ))}
       </ul>
 
-      {semMinis && aiOn && !lesson.concluidaEm && (
+      {!segurar && semMinis && aiOn && !lesson.concluidaEm && (
         <div>
           <Button onClick={pedirMinis} disabled={loading}>
             <Sparkles size={14} /> {loading ? 'Montando…' : 'Pedir os minidesafios ao professor'}
@@ -108,7 +108,11 @@ export function ProgressoAula({ topic, lesson, ctx }: { topic: Topic; lesson: Le
         </div>
       )}
 
-      {minis.length > 0 && <Minis topic={topic} lesson={lesson} minis={minis} />}
+      {minis.length > 0 && (
+        <div className={segurar ? 'hidden' : undefined}>
+          <Minis topic={topic} lesson={lesson} minis={minis} />
+        </div>
+      )}
     </div>
   );
 }

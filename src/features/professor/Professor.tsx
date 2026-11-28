@@ -39,8 +39,25 @@ import { apagarMateria, resumoDaMateria } from '../../store/apagarMateria';
 import { Select } from '../../components/ui';
 import { Divisor } from '../../components/Divisor';
 import { LIMITES, useDivisao } from '../../store/divisao';
+import { chaveDaAula, useAulaNaTela } from '../../store/aulaNaTela';
+import { useBoards } from '../lousa/boardsStore';
 
 type AbaQuadro = 'prof' | 'livre' | 'lado';
+
+/**
+ * Os exercícios esperam a explicação aparecer (Hugo, 27/11/2026: respondia sem ter tido a aula).
+ * 'gerando' = o professor está escrevendo; 'semAula' = ninguém pediu ainda; 'fora' = existe, mas não está no quadro.
+ */
+function useEsperaAula(topic: Topic | undefined): 'gerando' | 'semAula' | 'fora' | undefined {
+  const { rodando } = useTarefa(`aula:${topic?.id ?? ''}`);
+  const chave = topic?.lesson && chaveDaAula(topic.lesson.generatedAt);
+  const desenhada = useBoards((s) => !!topic && !!chave && !!s.boards.find((b) => b.quadroDe === topic.id)?.desenhados?.includes(chave));
+  const naTela = useAulaNaTela((s) => !!topic && !!chave && s.visivel[topic.id] === chave);
+  const liberado = useAulaNaTela((s) => !!topic && !!s.liberado[topic.id]);
+  if (!topic || liberado || desenhada || naTela) return undefined;
+  if (!topic.lesson) return rodando ? 'gerando' : 'semAula';
+  return 'fora';
+}
 
 /** A aba do quadro (professor / meu / lado a lado), guardada neste aparelho. */
 function useAbaQuadro(): [AbaQuadro, (id: AbaQuadro) => void] {
@@ -99,6 +116,7 @@ export default function Professor() {
   // "Lado a lado" já divide o quadro em dois: aí as anotações descem pra baixo dele.
   const ladoAlado = aba === 'lado' && !celular;
   const notasLargura = useDivisao((s) => s.notasLargura);
+  const espera = useEsperaAula(topic);
   const mudarDivisao = useDivisao((s) => s.mudar);
   const notasAntes = useRef(notasLargura);
   const emProva = useRascunhos((s) => !!topic && s.provaAberta === topic.id);
@@ -108,6 +126,9 @@ export default function Professor() {
   const materia = subjects.find((s) => s.id === materiaId);
   // Revisão vencida volta como PERGUNTA, não como releitura: o quadro espera até ele tentar lembrar.
   const revisaoPrimeiro = !!topic?.lastStudiedAt && !!topic.lesson && isDue(topic.review) && releu !== topic.id;
+
+  // Revisão vencida é puxar da memória de propósito: essa não espera a aula.
+  const segurar = !!espera && !revisaoPrimeiro;
 
   const apagar = () => {
     if (!materia) return;
@@ -250,7 +271,7 @@ Não dá pra desfazer (faça um backup em Configurações se tiver dúvida).`;
                 </div>
               </section>
             ) : (
-              <Blackboard key={topic.id} topic={topic} aba={aba} escolherAba={escolherAba} />
+              <Blackboard key={topic.id} topic={topic} aba={aba} escolherAba={escolherAba} segurar={segurar} />
             )}
             </div>
             {!ladoAlado && (
@@ -269,6 +290,29 @@ Não dá pra desfazer (faça um backup em Configurações se tiver dúvida).`;
             )}
             <div className={cn('space-y-4', !ladoAlado && '@5xl:w-[var(--notas)] @5xl:shrink-0')}>
               {!revisaoPrimeiro && <NotesPanel topic={topic} />}
+              {segurar && (
+                <div className="space-y-2 rounded border border-info/60 bg-panel p-3 text-xs" role="status">
+                  <p className="fonte-titulo text-[10px] uppercase tracking-[0.25em] text-info">Primeiro a explicação</p>
+                  <p className="text-muted">
+                    {espera === 'gerando'
+                      ? 'O professor está escrevendo a aula. Os exercícios aparecem quando ela estiver no quadro.'
+                      : espera === 'semAula'
+                        ? 'Peça a aula no quadro. Os exercícios aparecem depois da explicação.'
+                        : 'A aula ainda não está no quadro do professor. Os exercícios aparecem junto com ela.'}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {espera === 'fora' && aba === 'livre' && (
+                      <Button className="px-2 py-1 text-[10px]" variant="primary" onClick={() => escolherAba('prof')}>
+                        Abrir o quadro do professor
+                      </Button>
+                    )}
+                    <Button className="px-2 py-1 text-[10px]" onClick={() => useAulaNaTela.getState().liberar(topic.id)}>
+                      Já estudei isso, liberar os exercícios
+                    </Button>
+                  </div>
+                </div>
+              )}
+              <div className={segurar ? 'hidden' : 'space-y-4'}>
               {/* O último passo: fechar a aula com uma revisão curta. Fica recolhido até a pessoa chamar. */}
               <div id="revisao-relampago" className={cn('rounded border bg-panel', revisaoPrimeiro ? 'border-warn' : 'border-line')}>
                 <button type="button" onClick={() => setFechando((v) => !v)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left" aria-expanded={fechando}>
@@ -296,10 +340,11 @@ Não dá pra desfazer (faça um backup em Configurações se tiver dúvida).`;
                   <TreinoLeitura topic={topic} ctx={ctxChat} />
                 </div>
               </div>
+              </div>
             </div>
           </div>
           </div>
-          <div data-tour="prova">
+          <div data-tour="prova" className={segurar ? 'hidden' : undefined}>
             <ProvaPanel key={`prova-${topic.id}`} topic={topic} ctx={ctxChat} />
           </div>
         </>
@@ -332,7 +377,7 @@ async function desenharNaAula(ctx: TopicContext, topicId: Id, signal: AbortSigna
   return true;
 }
 
-function Blackboard({ topic, aba, escolherAba }: { topic: Topic; aba: AbaQuadro; escolherAba: (id: AbaQuadro) => void }) {
+function Blackboard({ topic, aba, escolherAba, segurar }: { topic: Topic; aba: AbaQuadro; escolherAba: (id: AbaQuadro) => void; segurar: boolean }) {
   const ctx = useTopicContext(topic);
   const aiOn = useIALigada();
   // A aula roda como tarefa: trocar de aba não cancela, o resultado é gravado quando chega.
@@ -504,7 +549,7 @@ function Blackboard({ topic, aba, escolherAba }: { topic: Topic; aba: AbaQuadro;
           {aiOn ? 'Peça a aula: o professor desenha no quadro (e lê suas anotações e seu histórico). O quadro já é seu pra anotar.' : 'Sem IA: escreva a aula você mesmo, ou conecte um modelo. O quadro já é seu pra anotar.'}
         </p>
       )}
-      {lesson && ctx && <ProgressoAula topic={topic} lesson={lesson} ctx={ctx} />}
+      {lesson && ctx && <ProgressoAula topic={topic} lesson={lesson} ctx={ctx} segurar={segurar} />}
 
       <div className="mb-2 flex flex-wrap gap-1.5">
         {(

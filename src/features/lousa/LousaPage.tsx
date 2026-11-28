@@ -21,6 +21,7 @@ import { lookAtBoard, type BoardLook } from './professorLook';
 import { loadScene, mirrorOnExit, mirrorToVault, saveScene } from './sceneStorage';
 import { modoQuadro, paletaQuadro } from './temaQuadro';
 import { useTema } from '../../store/tema';
+import { useAulaNaTela } from '../../store/aulaNaTela';
 import { useSelecaoQuadro } from '../../store/selecaoQuadro';
 import { mapaParaElementos } from './mapaParaLousa';
 import { roadmapParaElementos } from './roadmapParaLousa';
@@ -250,7 +251,18 @@ export interface DesenhoNovo {
   aoCriar?: (ids: string[]) => void;
 }
 
-export function Board({ boardId, name, topicId, desenho }: { boardId: string; name: string; topicId?: string; desenho?: DesenhoNovo }) {
+/** O desenho sumiu (ou não abriu) neste aparelho: 'falhou' = o banco não abriu; 'ausente' = já foi desenhado, mas não está aqui. */
+export type EstadoQuadro = 'ok' | 'falhou' | 'ausente';
+
+/** Espera o Excalidraw terminar de montar a cena salva (antes disso ela parece vazia). */
+async function esperarPronto(api: ExcalidrawImperativeAPI, vivo: () => boolean) {
+  while (vivo() && api.getAppState().isLoading) await new Promise((r) => setTimeout(r, 50));
+  return vivo();
+}
+
+const temChave = (els: readonly ExcalidrawElement[], chave: string) => els.some((e) => e.customData?.desenho === chave);
+
+export function Board({ boardId, name, topicId, desenho, aoEstado }: { boardId: string; name: string; topicId?: string; desenho?: DesenhoNovo; aoEstado?: (e: EstadoQuadro) => void }) {
   const touch = useBoards((s) => s.touch);
   const topic = useStudy((s) => s.topics.find((t) => t.id === topicId));
   const updateTopic = useStudy((s) => s.updateTopic);
@@ -272,17 +284,25 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
   /** Tem mudança de desenho esperando o timer (aí o timer também faz o `touch`). */
   const cenaPendente = useRef(false);
 
-  // initialData aceita Promise: o Excalidraw espera o IndexedDB carregar.
+  const [tentativa, setTentativa] = useState(0);
+  const [estado, setEstado] = useState<EstadoQuadro>('ok');
+  /** Só grava depois de ter LIDO o que existia: senão um quadro que não abriu seria salvo vazio por cima. */
+  const carregou = useRef(false);
+  const desenhando = useRef(new Set<string>());
+
+  // initialData aceita Promise: o Excalidraw espera o IndexedDB carregar. null = o banco falhou.
   const initialData = useMemo(
-    () =>
-      loadScene(boardId).then((s) => {
+    () => {
+      void tentativa; // "Tentar de novo" lê outra vez
+      return loadScene(boardId).then((s) => {
+        carregou.current = true;
         if (s) {
           cenaGravada.current = assinaturaCena(s.elements, s.files);
           vistaGravada.current = assinaturaVista(s.appState);
         }
         const p = paletaQuadro();
         // Fundo transparente: quem pinta é o tema do app (o branco antigo vira transparente).
-        if (s) return { elements: s.elements, appState: { ...s.appState, viewBackgroundColor: !s.appState.viewBackgroundColor || s.appState.viewBackgroundColor === '#ffffff' ? 'transparent' : s.appState.viewBackgroundColor }, files: s.files };
+        if (s) return { elements: s.elements, appState: { ...s.appState, viewBackgroundColor: !s.appState.viewBackgroundColor || s.appState.viewBackgroundColor === '#ffffff' ? 'transparent' : s.appState.viewBackgroundColor }, files: s.files, ...(s.elements.length ? {} : { semCena: true }) };
         // Lousa nova vinda do "Nova matéria": desenha o mapa na primeira abertura.
         const meta = useBoards.getState().boards.find((b) => b.id === boardId);
         const mapa = meta?.mapa;
@@ -293,10 +313,29 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
         if (mapa) return { elements: mapaParaElementos(mapa), appState, scrollToContent: true, mapaNovo: true };
         // Quadro novo em branco: abrir não é "mexer" (não grava nem faz touch à toa).
         cenaGravada.current = assinaturaCena([], {});
-        return { elements: [], appState };
-      }),
-    [boardId],
+        return { elements: [], appState, semCena: true };
+      }).catch(() => null);
+    },
+    [boardId, tentativa],
   );
+
+  // O banco falhou, ou o quadro já foi desenhado e o desenho não está neste aparelho: avisa em vez de ficar em branco.
+  useEffect(() => {
+    let vivo = true;
+    void initialData.then((d) => {
+      if (!vivo) return;
+      const meta = useBoards.getState().boards.find((b) => b.id === boardId);
+      setEstado(!d ? 'falhou' : 'semCena' in d && !!meta?.desenhados?.length ? 'ausente' : 'ok');
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [initialData, boardId]);
+  const avisar = useRef(aoEstado);
+  useEffect(() => {
+    avisar.current = aoEstado;
+  });
+  useEffect(() => avisar.current?.(estado), [estado]);
 
   // Mapa recém-desenhado: cabe inteiro na tela (sem passar de 100% de zoom).
   useEffect(() => {
@@ -314,17 +353,20 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
   // Desenho novo (ex.: aula do professor): entra ao lado do que já existe,
   // nunca por cima das anotações, e só uma vez por chave.
   useEffect(() => {
-    if (!api || !desenho) return;
+    if (!api || !desenho || estado !== 'ok') return;
     let vivo = true;
-    void initialData.then(() => {
+    void initialData.then(async (d) => {
+      if (!d || !(await esperarPronto(api, () => vivo))) return;
       const quadro = useBoards.getState().boards.find((b) => b.id === boardId);
-      if (!vivo || !quadro || quadro.desenhados?.includes(desenho.chave)) return;
-      useBoards.getState().marcarDesenhado(boardId, desenho.chave); // marca antes: o React em dev roda 2x
+      if (!quadro || quadro.desenhados?.includes(desenho.chave) || desenhando.current.has(desenho.chave)) return;
+      // Já está no desenho (salvou, mas a marca não chegou a ser gravada): só marca.
+      if (temChave(api.getSceneElementsIncludingDeleted(), desenho.chave)) return useBoards.getState().marcarDesenhado(boardId, desenho.chave);
+      desenhando.current.add(desenho.chave); // o React em dev roda 2x
       const atuais = api.getSceneElements();
       // "Refaz esse desenho": o velho sai (Ctrl+Z traz de volta) e o novo entra no lugar dele.
       const trocar = new Set(desenho.substituir ?? []);
       const velhos = trocar.size ? atuais.filter((el) => trocar.has(el.id) || ('containerId' in el && el.containerId && trocar.has(el.containerId))) : [];
-      const criados = desenho.criar();
+      const criados = desenho.criar().map((el) => ({ ...el, customData: { ...el.customData, desenho: desenho.chave } }));
       let novos: ExcalidrawElement[];
       let base: readonly ExcalidrawElement[] = atuais;
       if (velhos.length) {
@@ -343,11 +385,20 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
       api.updateScene({ elements: [...base, ...novos], captureUpdate: CaptureUpdateAction.IMMEDIATELY });
       requestAnimationFrame(() => api.setViewport({ target: novos, fit: 'scale-down', offsets: { ui: true } }));
       desenho.aoCriar?.(novos.map((el) => el.id));
+      if (topicId) useAulaNaTela.getState().mostrar(topicId, desenho.chave);
+      // A marca "já desenhei" só entra DEPOIS de salvar. Antes era o contrário: se o banco falhasse,
+      // o desenho sumia, a marca ficava e o F5 nunca mais redesenhava (27/11/2026).
+      try {
+        await saveScene(boardId, api.getSceneElementsIncludingDeleted(), api.getAppState(), api.getFiles());
+        useBoards.getState().marcarDesenhado(boardId, desenho.chave);
+      } catch {
+        toast({ title: 'O desenho está na tela, mas não consegui salvar', description: 'Pode ler normalmente. Ao recarregar, eu desenho de novo.' });
+      }
     });
     return () => {
       vivo = false;
     };
-  }, [api, initialData, boardId, desenho]);
+  }, [api, initialData, boardId, topicId, desenho, estado]);
 
   // "Mostrar no quadro" (do chat): vai até o desenho daquela resposta e deixa ele selecionado.
   const irPara = useSelecaoQuadro((s) => (s.irPara?.boardId === boardId ? s.irPara : undefined));
@@ -394,6 +445,7 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
   );
 
   const onChange = (elements: readonly ExcalidrawElement[], appState: AppState, files: BinaryFiles) => {
+    if (!carregou.current) return;
     // Seleção mudou: o chat do professor passa a saber de qual parte a pessoa está falando.
     const ids = Object.keys(appState.selectedElementIds).filter((k) => appState.selectedElementIds[k]);
     const chaveSel = ids.sort().join(',');
@@ -413,6 +465,8 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
     const vista = assinaturaVista(appState);
     const mudouCena = cena !== cenaGravada.current;
     if (!mudouCena && vista === vistaGravada.current) return;
+    // Desenho ausente: só rolar/dar zoom não pode gravar um quadro vazio por cima.
+    if (!mudouCena && estado === 'ausente') return;
     vistaGravada.current = vista;
     window.clearTimeout(saveTimer.current);
     if (!mudouCena && !cenaPendente.current) {
@@ -477,8 +531,43 @@ export function Board({ boardId, name, topicId, desenho }: { boardId: string; na
     useNav.getState().mandarProSandbox({ texto: textos.join('\n'), origem: `Lousa "${name}"` }, topic?.id);
   };
 
+  if (estado === 'falhou')
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-sm">
+        <p className="font-bold text-warn">O quadro não abriu agora</p>
+        <p className="max-w-md text-muted">O banco do navegador não respondeu. O que você já desenhou não foi apagado.</p>
+        <Button
+          variant="primary"
+          onClick={() => {
+            setApi(null);
+            carregou.current = false;
+            setEstado('ok');
+            setTentativa((n) => n + 1);
+          }}
+        >
+          Tentar de novo
+        </Button>
+      </div>
+    );
+
+  const desenharAqui = () => {
+    if (!window.confirm('Desenhar a aula de novo neste aparelho? O desenho antigo (com as anotações dele) pode estar em outro navegador; a cópia no cofre, na pasta Lousas, será trocada por esta.')) return;
+    useBoards.getState().esquecerDesenhados(boardId);
+    setEstado('ok');
+  };
+
   return (
     <div className="relative h-full">
+      {estado === 'ausente' && (
+        <div className="absolute inset-x-3 top-16 z-10 flex flex-wrap items-center gap-2 rounded border border-warn/60 bg-panel p-3 text-xs">
+          <span className="min-w-0 flex-1">O desenho deste quadro não está neste aparelho (foi feito em outro navegador, não chegou a salvar ou o navegador limpou).</span>
+          {desenho && (
+            <Button className="px-2 py-1 text-[10px]" variant="primary" onClick={desenharAqui}>
+              Desenhar de novo
+            </Button>
+          )}
+        </div>
+      )}
       <Excalidraw
         onExcalidrawAPI={setApi}
         initialData={initialData}

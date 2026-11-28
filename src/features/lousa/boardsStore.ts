@@ -55,6 +55,8 @@ interface BoardsState {
   /** Acha ou cria o quadro do tópico SEM trocar a lousa ativa da aba Lousa. */
   quadroDoTopico: (topicId: string, nome: string) => string;
   marcarDesenhado: (id: string, chave: string) => void;
+  /** O desenho não existe neste aparelho e a pessoa pediu pra desenhar de novo. */
+  esquecerDesenhados: (id: string) => void;
   /** Quadro em branco só do aluno, ao lado do quadro do professor (sem desenho da IA). */
   quadroLivreDoTopico: (topicId: string, nome: string) => string;
   /** Lousa das cartas "Travei aqui" do tópico, no grupo do professor (sem trocar a lousa ativa). */
@@ -128,7 +130,8 @@ export const useBoards = create<BoardsState>()(
         return id;
       },
       marcarDesenhado: (id, chave) =>
-        set((s) => ({ boards: s.boards.map((b) => (b.id === id ? { ...b, desenhados: [...(b.desenhados ?? []), chave] } : b)) })),
+        set((s) => ({ boards: s.boards.map((b) => (b.id === id ? { ...b, desenhados: b.desenhados?.includes(chave) ? b.desenhados : [...(b.desenhados ?? []), chave] } : b)) })),
+      esquecerDesenhados: (id) => set((s) => ({ boards: s.boards.map((b) => (b.id === id ? { ...b, desenhados: [] } : b)) })),
       touch: (id, elementCount) =>
         set((s) => ({ boards: s.boards.map((b) => (b.id === id ? { ...b, elementCount, updatedAt: new Date().toISOString() } : b)) })),
     }),
